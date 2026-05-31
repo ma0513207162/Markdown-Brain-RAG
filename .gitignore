@@ -136,3 +136,9 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# Vue / Vite / Frontend
+node_modules/
+dist/
+*.local
+*.tsbuildinfo

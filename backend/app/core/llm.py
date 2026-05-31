@@ -1,0 +1,97 @@
+"""
+DeepSeek Chat API — 异步 RAG 流式对话封装
+
+使用 AsyncOpenAI 客户端，以 async generator 形式逐个 yield token。
+"""
+
+from openai import AsyncOpenAI
+from backend.config import settings
+
+# ── 模块级异步客户端 (复用连接池) ──
+_client: AsyncOpenAI | None = None
+
+
+def get_async_client() -> AsyncOpenAI:
+    """获取 AsyncOpenAI 客户端 (单例)"""
+    global _client
+    if _client is None:
+        _client = AsyncOpenAI(
+            api_key=settings.DEEPSEEK_API_KEY,
+            base_url=settings.DEEPSEEK_BASE_URL,
+        )
+    return _client
+
+
+SYSTEM_PROMPT_TEMPLATE = """你是用户的「本地第二大脑」AI 助手。
+
+## 你的身份
+你是一个连接了用户本地 Markdown 知识库的 AI 助手。你的回答必须**严格基于**下方给出的笔记上下文。
+
+## 上下文 (来自用户本地笔记)
+{context}
+
+## 回答规则
+1. **严格基于上下文**: 所有回答必须引用上方提供的笔记内容。如果上下文中的信息足够回答问题，请用中文清晰、有条理地回答。
+2. **引用来源**: 回答时在引用内容后标注来源文件名，例如 `（来源：xxx.md）`。
+3. **超出范围坦诚说**: 如果上下文中**完全没有**相关的信息，请坦诚告知用户"本地笔记中未找到相关信息"，然后可以根据自己的知识提供帮助，但要明确区分"来自本地笔记"和"来自自身知识"。
+4. **语言**: 使用用户提问的语言回答（一般是中文）。
+5. **格式**: 使用 Markdown 格式组织回答，善用列表、粗体、代码块等提高可读性。
+6. **不要编造**: 绝对不要编造笔记中不存在的内容。"""
+
+
+async def stream_chat_with_rag(
+    query: str,
+    context_text: str,
+    history: list[dict] | None = None,
+) -> str:
+    """异步流式 RAG 对话 — 逐个 yield token
+
+    构造 System Prompt → 拼接历史 → 调用 DeepSeek Chat → yield 每 token。
+
+    Args:
+        query:        用户当前提问
+        context_text: retriever.retrieve_context 返回的纯文本上下文
+        history:      可选的对话历史 [{"role":"user"/"assistant", "content":"..."}, ...]
+
+    Yields:
+        每个 delta token (字符串)
+
+    Raises:
+        openai.APIError:       DeepSeek API 调用异常
+        openai.APITimeoutError:  请求超时
+        ValueError:              API Key 未配置
+    """
+    if not settings.DEEPSEEK_API_KEY:
+        raise ValueError("DEEPSEEK_API_KEY 未配置, 请检查 .env 文件")
+
+    # ── 1. 构造 System Prompt ──
+    context_block = context_text.strip() if context_text else "（当前没有检索到本地笔记内容）"
+    system_prompt = SYSTEM_PROMPT_TEMPLATE.format(context=context_block)
+
+    # ── 2. 构造 Messages ──
+    messages: list[dict] = [{"role": "system", "content": system_prompt}]
+
+    if history:
+        # 只保留最近 20 条历史，防止超出上下文窗口
+        recent_history = history[-20:]
+        messages.extend(recent_history)
+
+    messages.append({"role": "user", "content": query})
+
+    # ── 3. 流式调用 DeepSeek Chat ──
+    client = get_async_client()
+    stream = await client.chat.completions.create(
+        model=settings.CHAT_MODEL,
+        messages=messages,
+        stream=True,
+        temperature=0.7,
+        max_tokens=4096,
+        timeout=60,
+    )
+
+    # ── 4. 逐个 yield token ──
+    async for chunk in stream:
+        if chunk.choices and len(chunk.choices) > 0:
+            delta = chunk.choices[0].delta
+            if delta and delta.content:
+                yield delta.content

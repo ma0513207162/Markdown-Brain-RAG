@@ -1,37 +1,100 @@
-# Markdown-Brain-RAG
+# Markdown-Brain-RAG 🧠
 
-#### 介绍
-基于 Vue 3 + Python + ChromaDB 开发的本地 AI 第二大脑，利用 DeepSeek API 实现对 Markdown 笔记的智能语义搜索与 RAG 流式问答。
+> 基于 **Vue 3 + FastAPI + ChromaDB + DeepSeek API** 的本地 AI 第二大脑。
+> 对本地 Markdown 笔记进行智能语义搜索与 RAG 流式问答。
 
-#### 软件架构
-软件架构说明
+---
 
+## ✨ 特性
 
-#### 安装教程
+| 功能 | 说明 |
+|---|---|
+| 📄 智能扫描 | 递归扫描 `data/markdown/`，支持 `.md` / `.mdx`，解析 YAML frontmatter |
+| 🧩 文本分块 | tiktoken 感知的定长分块，支持重叠窗口 |
+| 🔢 向量化 | 调用 DeepSeek Embedding API 生成文本向量 |
+| 🗃️ 向量存储 | ChromaDB 持久化存储，支持增量更新 |
+| 🔍 语义搜索 | 基于向量相似度的 Top-K 检索 |
+| 💬 RAG 流式问答 | 检索上下文 + DeepSeek Chat 流式 SSE 输出 |
+| 🎨 前端界面 | Vue 3 + Pinia + Tailwind CSS，清爽现代 UI |
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+---
 
-#### 使用说明
+## 📁 项目结构
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+```
+├── backend/            # FastAPI 后端
+│   ├── main.py         # 服务入口
+│   ├── config.py       # 统一配置
+│   ├── app/api/        # REST 路由 + Pydantic 模型
+│   ├── app/core/       # 扫描 / 向量化 / 检索 / LLM 模块
+│   ├── app/db/         # ChromaDB 封装
+│   └── tests/          # API 测试
+├── frontend/           # Vue 3 前端 (Vite)
+│   └── src/            # 组件 / 视图 / 状态管理
+├── data/
+│   ├── markdown/       # ⭐ 放你的 Markdown 笔记
+│   └── chroma_db/      # ChromaDB 自动持久化
+├── .env.example        # 环境变量模板
+└── requirements.txt    # Python 依赖
+```
 
-#### 参与贡献
+## 🚀 快速开始
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+### 1. 环境准备
 
+```bash
+# Python 3.11+
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 
-#### 特技
+# Node.js 18+
+cd frontend && npm install
+```
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+### 2. 配置
+
+```bash
+cp .env.example .env
+# 编辑 .env，填入 DEEPSEEK_API_KEY
+```
+
+### 3. 放入笔记
+
+将你的 Markdown 笔记放入 `data/markdown/` 目录。
+
+### 4. 启动
+
+```bash
+# 终端 1 — 后端
+uvicorn backend.main:app --reload --port 8000
+
+# 终端 2 — 前端
+cd frontend && npm run dev
+```
+
+打开 `http://localhost:5173` 即可使用。
+
+---
+
+## 📡 API 概览
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `GET` | `/health` | 健康检查 |
+| `GET` | `/api/v1/notes` | 笔记列表 |
+| `POST` | `/api/v1/index` | 触发索引 |
+| `GET` | `/api/v1/search?q=...` | 语义搜索 |
+| `POST` | `/api/v1/chat` | RAG 流式问答 |
+
+---
+
+## 🧪 运行测试
+
+```bash
+pytest backend/tests/ -v
+```
+
+## 📄 开源协议
+
+MIT
