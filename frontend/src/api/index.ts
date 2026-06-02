@@ -14,6 +14,14 @@ export interface NoteInfo {
   last_modified: string;
 }
 
+export interface NoteContent {
+  path: string;
+  title: string;
+  content: string;
+  size_bytes: number;
+  last_modified: string;
+}
+
 export interface ChunkResult {
   content: string;
   score: number;
@@ -30,6 +38,12 @@ export interface IndexResponse {
   message: string;
 }
 
+export interface UploadResponse {
+  status: string;
+  note: NoteInfo;
+  message: string;
+}
+
 /** 获取笔记列表 (后端返回扁平数组) */
 export async function fetchNotes(): Promise<NoteInfo[]> {
   const { data } = await api.get<NoteInfo[]>("/notes");
@@ -39,6 +53,26 @@ export async function fetchNotes(): Promise<NoteInfo[]> {
 /** 触发全量重索引 */
 export async function triggerIndex(): Promise<IndexResponse> {
   const { data } = await api.post<IndexResponse>("/index/refresh");
+  return data;
+}
+
+/** 上传 Markdown 文件 */
+export async function uploadNote(file: File): Promise<UploadResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await api.post<UploadResponse>("/notes/upload", form);
+  return data;
+}
+
+/** 获取指定笔记的 Markdown 内容 */
+export async function fetchNoteContent(path: string): Promise<NoteContent> {
+  const { data } = await api.get<NoteContent>(`/notes/${path}`);
+  return data;
+}
+
+/** 删除指定笔记 */
+export async function deleteNote(path: string): Promise<{ status: string; message: string }> {
+  const { data } = await api.delete(`/notes/${path}`);
   return data;
 }
 

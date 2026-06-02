@@ -6,13 +6,15 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from openai import APIError as OpenAIAPIError
 
 from backend.config import settings
 from backend.app.api.schemas import (
     NoteInfo,
+    NoteContentResponse,
+    UploadResponse,
     ChunkResult,
     IndexResponse,
     SearchResponse,
@@ -68,6 +70,187 @@ async def list_notes():
         ))
 
     return notes
+
+
+# ============================================================
+#  POST /notes/upload — 上传 Markdown 文件
+# ============================================================
+
+@router.post(
+    "/notes/upload",
+    response_model=UploadResponse,
+    responses={400: {"model": ErrorResponse}},
+)
+async def upload_note(file: UploadFile = File(...)):
+    """上传 Markdown 文件到 data/markdown/
+
+    文件类型校验: 仅接受 .md / .mdx 扩展名
+    同名文件会被覆盖 (同步触发重新索引前保留旧版本)
+    """
+    import hashlib
+
+    # ── 文件类型校验 ──
+    if file.filename is None:
+        raise HTTPException(status_code=400, detail="文件名缺失")
+
+    ext = Path(file.filename).suffix.lower()
+    if ext not in settings.SUPPORTED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持的文件类型 '{ext}', 仅支持: {', '.join(settings.SUPPORTED_EXTENSIONS)}",
+        )
+
+    # ── 读取内容 ──
+    raw_bytes = await file.read()
+
+    # ── 空文件检查 ──
+    if not raw_bytes or len(raw_bytes) == 0:
+        raise HTTPException(status_code=400, detail="文件内容为空")
+
+    # ── 写入磁盘 ──
+    # 清理文件名中的路径穿越
+    safe_name = Path(file.filename).name  # 去掉 path 部分, 只保留文件名
+    dest = Path(settings.MARKDOWN_DIR) / safe_name
+
+    try:
+        dest.write_bytes(raw_bytes)
+        logger.info(f"笔记上传成功: {dest}")
+    except Exception as e:
+        logger.error(f"写入文件失败: {e}")
+        raise HTTPException(status_code=500, detail=f"文件写入失败: {str(e)}")
+
+    # ── 构建返回信息 ──
+    stat = dest.stat()
+    mtime_iso = datetime.fromtimestamp(stat.st_mtime).isoformat()
+    note = NoteInfo(
+        path=safe_name,
+        title=dest.stem,
+        size_bytes=stat.st_size,
+        last_modified=mtime_iso,
+    )
+
+    return UploadResponse(
+        status="ok",
+        note=note,
+        message=f"✅ {safe_name} 上传成功, 请刷新索引",
+    )
+
+
+# ============================================================
+#  GET /notes/{path} — 获取单篇笔记的 Markdown 内容
+# ============================================================
+
+@router.get(
+    "/notes/{path:path}",
+    response_model=NoteContentResponse,
+    responses={404: {"model": ErrorResponse}},
+)
+async def get_note_content(path: str):
+    """获取指定笔记的原始 Markdown 内容
+
+    路径参数为相对于 data/markdown/ 的路径 (含子目录),
+    安全校验: 拒绝包含 '..' 的路径穿越
+    """
+    # ── 路径穿越防护 ──
+    if ".." in path.split("/") or path.startswith("/"):
+        raise HTTPException(status_code=400, detail="非法的路径")
+
+    # ── 查找文件 ──
+    file_path = Path(settings.MARKDOWN_DIR) / path
+
+    # 支持不带扩展名时自动补全 (前端可能只传了文件名)
+    if not file_path.exists():
+        for ext in settings.SUPPORTED_EXTENSIONS:
+            candidate = file_path.with_suffix(ext)
+            if candidate.exists():
+                file_path = candidate
+                break
+        else:
+            raise HTTPException(status_code=404, detail=f"笔记 '{path}' 未找到")
+
+    if not file_path.is_file():
+        raise HTTPException(status_code=400, detail="路径不是文件")
+
+    # ── 读取内容 ──
+    try:
+        raw = file_path.read_text(encoding="utf-8", errors="replace")
+    except Exception as e:
+        logger.error(f"读取文件失败: {file_path}, {e}")
+        raise HTTPException(status_code=500, detail=f"读取文件失败: {str(e)}")
+
+    # ── 提取标题 (同 list_notes 逻辑) ──
+    title = file_path.stem
+    if raw.startswith("---"):
+        end = raw.find("---", 3)
+        if end != -1:
+            for line in raw[3:end].strip().splitlines():
+                if line.lower().startswith("title:"):
+                    title = line.split(":", 1)[1].strip().strip('"').strip("'")
+                    break
+
+    stat = file_path.stat()
+    mtime_iso = datetime.fromtimestamp(stat.st_mtime).isoformat()
+
+    return NoteContentResponse(
+        path=str(file_path.relative_to(Path(settings.MARKDOWN_DIR))),
+        title=title,
+        content=raw,
+        size_bytes=stat.st_size,
+        last_modified=mtime_iso,
+    )
+
+
+# ============================================================
+#  DELETE /notes/{path} — 删除指定笔记
+# ============================================================
+
+@router.delete(
+    "/notes/{path:path}",
+    responses={
+        200: {"description": "删除成功"},
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+    },
+)
+async def delete_note(path: str):
+    """删除指定笔记文件
+
+    路径参数为相对于 data/markdown/ 的路径。
+    安全校验: 拒绝包含 '..' 的路径穿越。
+    """
+    # ── 路径穿越防护 ──
+    if ".." in path.split("/") or path.startswith("/"):
+        raise HTTPException(status_code=400, detail="非法的路径")
+
+    # ── 查找文件 ──
+    file_path = Path(settings.MARKDOWN_DIR) / path
+
+    if not file_path.exists():
+        # 支持不带扩展名时自动补全
+        for ext in settings.SUPPORTED_EXTENSIONS:
+            candidate = file_path.with_suffix(ext)
+            if candidate.exists():
+                file_path = candidate
+                break
+        else:
+            raise HTTPException(status_code=404, detail=f"笔记 '{path}' 未找到")
+
+    if not file_path.is_file():
+        raise HTTPException(status_code=400, detail="路径不是文件")
+
+    # ── 删除文件 ──
+    try:
+        file_path.unlink()
+        logger.info(f"笔记已删除: {file_path}")
+    except Exception as e:
+        logger.error(f"删除文件失败: {file_path}, {e}")
+        raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
+
+    # ── 提示用户重索引 ──
+    return {
+        "status": "ok",
+        "message": f"✅ {file_path.name} 已删除, 请刷新索引以同步",
+    }
 
 
 # ============================================================

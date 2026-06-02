@@ -74,6 +74,26 @@ class ChatStreamResponse(BaseModel):
     sources: list[ChunkResult] = Field(default_factory=list, description="本次引用的笔记上下文来源")
 
 
+# ── 笔记内容 ──
+
+class NoteContentResponse(BaseModel):
+    """单篇笔记的完整内容"""
+    path: str = Field(..., description="相对路径")
+    title: str = Field(default="", description="笔记标题")
+    content: str = Field(..., description="笔记全文 Markdown 原始内容")
+    size_bytes: int = Field(0, description="文件大小")
+    last_modified: str = Field("", description="最后修改时间")
+
+
+# ── 上传笔记 ──
+
+class UploadResponse(BaseModel):
+    """POST /notes/upload 的响应"""
+    status: str = Field("ok", description="状态")
+    note: NoteInfo = Field(..., description="上传后的笔记信息")
+    message: str = Field("上传成功", description="详细信息")
+
+
 # ── 通用 ──
 
 class ErrorResponse(BaseModel):
