@@ -22,8 +22,8 @@ def test_health():
 
 
 def test_list_notes():
-    """GET /api/v1/notes → 200, 返回列表（可能为空）"""
-    resp = client.get("/api/v1/notes")
+    """GET /api/notes → 200, 返回列表（可能为空）"""
+    resp = client.get("/api/notes")
     assert resp.status_code == 200
     data = resp.json()
     assert isinstance(data, list)
@@ -32,14 +32,14 @@ def test_list_notes():
 # ── 搜索 ├───────────────────────────────────────────
 
 def test_search_empty_query():
-    """GET /api/v1/search?q= → 422 (缺少必填参数)"""
-    resp = client.get("/api/v1/search")
+    """GET /api/search?q= → 422 (缺少必填参数)"""
+    resp = client.get("/api/search")
     assert resp.status_code == 422
 
 
 def test_search_no_api_key():
-    """GET /api/v1/search?q=hello → 400 (API Key 未配置)"""
-    resp = client.get("/api/v1/search", params={"q": "hello"})
+    """GET /api/search?q=hello → 400 (API Key 未配置)"""
+    resp = client.get("/api/search", params={"q": "hello"})
     # 如果没有配置 API Key, 预期返回 400
     if resp.status_code == 400:
         assert "API_KEY" in resp.json()["detail"].upper()
@@ -51,8 +51,8 @@ def test_search_no_api_key():
 # ── 索引 ├───────────────────────────────────────────
 
 def test_index_no_api_key():
-    """POST /api/v1/index/refresh → 400 (API Key 未配置)"""
-    resp = client.post("/api/v1/index/refresh")
+    """POST /api/index/refresh → 400 (API Key 未配置)"""
+    resp = client.post("/api/index/refresh")
     if resp.status_code == 400:
         assert "API_KEY" in resp.json()["detail"].upper()
     elif resp.status_code == 200:

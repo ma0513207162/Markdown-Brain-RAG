@@ -41,9 +41,9 @@ async def lifespan(app: FastAPI):
         logger.warning("  或设置环境变量 DEEPSEEK_API_KEY")
         logger.warning("=" * 60)
         logger.warning("  服务已启动, 但以下功能不可用:")
-        logger.warning("    ❌ 全量索引  (POST /api/v1/index/refresh)")
-        logger.warning("    ❌ 语义搜索  (GET  /api/v1/search)")
-        logger.warning("    ❌ RAG 对话  (POST /api/v1/chat/stream)")
+        logger.warning("    ❌ 全量索引  (POST /api/index/refresh)")
+        logger.warning("    ❌ 语义搜索  (GET  /api/search)")
+        logger.warning("    ❌ RAG 对话  (POST /api/chat/stream)")
         logger.warning("=" * 60)
     elif settings.DEEPSEEK_API_KEY == "sk-your-deepseek-api-key-here":
         logger.warning("=" * 60)
@@ -99,7 +99,7 @@ app.add_middleware(
 )
 
 # ── 路由 ──
-app.include_router(router, prefix="/api/v1")
+app.include_router(router, prefix="/api")
 
 
 # ── 健康检查 ──

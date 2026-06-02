@@ -33,7 +33,7 @@ class NoteInfo(BaseModel):
 # ── 索引接口 ──
 
 class IndexResponse(BaseModel):
-    """POST /api/v1/index/refresh 的响应"""
+    """POST /api/index/refresh 的响应"""
     status: str = Field(..., description="ok / error")
     count: int = Field(0, description="成功写入的文档 (chunk) 数")
     files_count: int = Field(0, description="扫描到的 Markdown 文件数")
@@ -43,13 +43,13 @@ class IndexResponse(BaseModel):
 # ── 搜索接口 ──
 
 class SearchRequest(BaseModel):
-    """GET /api/v1/search 的查询参数 (也可作为 POST body)"""
+    """GET /api/search 的查询参数 (也可作为 POST body)"""
     q: str = Field(..., min_length=1, description="用户查询字符串")
     top_k: int = Field(default=5, ge=1, le=50, description="返回 Top-K 条结果")
 
 
 class SearchResponse(BaseModel):
-    """GET /api/v1/search 的响应"""
+    """GET /api/search 的响应"""
     query: str = Field(..., description="原始查询")
     results: list[ChunkResult] = Field(default_factory=list, description="检索结果列表")
     total: int = Field(0, description="本次返回的结果数量")
@@ -58,7 +58,7 @@ class SearchResponse(BaseModel):
 # ── 对话接口 (RAG 流式) ──
 
 class ChatStreamRequest(BaseModel):
-    """POST /api/v1/chat/stream 的请求体"""
+    """POST /api/chat/stream 的请求体"""
     query: str = Field(..., min_length=1, description="用户当前提问")
     history: list[dict] | None = Field(
         default=None,
@@ -67,7 +67,7 @@ class ChatStreamRequest(BaseModel):
 
 
 class ChatStreamResponse(BaseModel):
-    """POST /api/v1/chat/stream 的最终响应元数据 (非流式部分)
+    """POST /api/chat/stream 的最终响应元数据 (非流式部分)
 
     注意: 实际回答内容通过 SSE 流式传输, 此模型仅用于描述响应结构。
     """

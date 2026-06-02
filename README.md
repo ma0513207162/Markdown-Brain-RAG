@@ -87,10 +87,10 @@ cd frontend && npm run dev
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | `GET` | `/health` | 健康检查 |
-| `GET` | `/api/v1/notes` | 笔记列表 |
-| `POST` | `/api/v1/index` | 触发索引 |
-| `GET` | `/api/v1/search?q=...` | 语义搜索 |
-| `POST` | `/api/v1/chat` | RAG 流式问答 |
+| `GET` | `/api/notes` | 笔记列表 |
+| `POST` | `/api/index` | 触发索引 |
+| `GET` | `/api/search?q=...` | 语义搜索 |
+| `POST` | `/api/chat` | RAG 流式问答 |
 
 ---
 

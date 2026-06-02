@@ -3,7 +3,7 @@ import { ref, nextTick } from "vue";
 import Landing from "./views/Landing.vue";
 import Home from "./views/Home.vue";
 
-const showLanding = ref(true);
+const showLanding = ref(false);
 
 function enterApp() {
   showLanding.value = false;

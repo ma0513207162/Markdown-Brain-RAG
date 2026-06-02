@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "/api/v1",
+  baseURL: "/api",
   timeout: 60_000,
 });
 
@@ -55,7 +55,7 @@ export async function chatStreamFetch(
   query: string,
   history: { role: "user" | "assistant"; content: string }[],
 ): Promise<Response> {
-  return fetch("/api/v1/chat/stream", {
+  return fetch("/api/chat/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query, history }),
