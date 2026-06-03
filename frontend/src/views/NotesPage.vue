@@ -8,7 +8,6 @@ import {
   deleteNote,
   triggerIndex,
   type NoteInfo,
-  type ChunkResult,
 } from "../api";
 
 const emit = defineEmits<{ back: [] }>();
@@ -20,6 +19,7 @@ const emit = defineEmits<{ back: [] }>();
 const notes = ref<NoteInfo[]>([]);
 const loadingNotes = ref(false);
 const indexMessage = ref("");
+const searchQuery = ref("");
 
 /** 按 last_modified 倒序排列 */
 const sortedNotes = computed(() =>
@@ -32,11 +32,18 @@ async function loadNotes() {
   loadingNotes.value = true;
   try {
     notes.value = await fetchNotes();
+    searchQuery.value = "";
   } catch {
     notes.value = [];
   } finally {
     loadingNotes.value = false;
   }
+}
+
+/** 搜索结果回调：直接用搜索结果替换笔记列表 */
+function handleSearchResults(results: NoteInfo[], query: string) {
+  notes.value = results;
+  searchQuery.value = query;
 }
 
 function handleRefreshDone(message: string) {
@@ -200,29 +207,9 @@ function closeReader() {
   selectedNote.value = null;
 }
 
-/** 搜索点击结果后：找到对应笔记并打开阅读器 */
-function handleSearchSelect(result: ChunkResult) {
-  // 1. 在笔记列表中匹配 source
-  const matched = notes.value.find((n) => n.path === result.source);
-  if (matched) {
-    openReader(matched);
-    return;
-  }
-
-  // 2. 回退：用 title 匹配
-  const byTitle = notes.value.find((n) => n.title === result.title);
-  if (byTitle) {
-    openReader(byTitle);
-    return;
-  }
-
-  // 3. 回退：构建一个临时 NoteInfo（至少能读内容）
-  openReader({
-    path: result.source,
-    title: result.title,
-    size_bytes: 0,
-    last_modified: "",
-  });
+/** 搜索点击结果后：打开对应笔记阅读器 */
+function handleSearchSelect(result: NoteInfo) {
+  openReader(result);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -369,9 +356,10 @@ onMounted(async () => {
             @change="handleFileSelected"
           />
 
-          <!-- 搜索栏（含刷新索引 + selectResult 事件） -->
+          <!-- 搜索栏（搜索后刷新笔记列表、刷新索引、点击结果打开阅读器） -->
           <SearchBar
             @refresh-done="handleRefreshDone"
+            @search-results="handleSearchResults"
             @select-result="handleSearchSelect"
           />
         </div>
@@ -383,6 +371,17 @@ onMounted(async () => {
             加载中…
           </div>
 
+          <!-- 搜索无结果 -->
+          <div v-else-if="notes.length === 0 && searchQuery" class="text-center py-12">
+            <svg class="w-10 h-10 mx-auto text-brandGray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <p class="text-xs text-brandGray-400">未找到匹配「{{ searchQuery }}」的笔记</p>
+            <p class="text-[10px] text-brandGray-300 mt-1">试试其他关键词</p>
+          </div>
+
+          <!-- 真的没有笔记 -->
           <div v-else-if="notes.length === 0" class="text-center py-12">
             <svg class="w-10 h-10 mx-auto text-brandGray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"

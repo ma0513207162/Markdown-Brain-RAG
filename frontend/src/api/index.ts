@@ -22,15 +22,6 @@ export interface NoteContent {
   last_modified: string;
 }
 
-export interface ChunkResult {
-  content: string;
-  score: number;
-  source: string;
-  title: string;
-  tags: string;
-  chunk_index: number;
-}
-
 export interface IndexResponse {
   status: string;
   count: number;
@@ -44,9 +35,11 @@ export interface UploadResponse {
   message: string;
 }
 
-/** 获取笔记列表 (后端返回扁平数组) */
-export async function fetchNotes(): Promise<NoteInfo[]> {
-  const { data } = await api.get<NoteInfo[]>("/notes");
+/** 获取笔记列表 (后端返回扁平数组, 支持按 query 过滤文件名/标题) */
+export async function fetchNotes(query?: string): Promise<NoteInfo[]> {
+  const params: Record<string, string> = {};
+  if (query) params.query = query;
+  const { data } = await api.get<NoteInfo[]>("/notes", { params });
   return data;
 }
 
@@ -74,14 +67,6 @@ export async function fetchNoteContent(path: string): Promise<NoteContent> {
 export async function deleteNote(path: string): Promise<{ status: string; message: string }> {
   const { data } = await api.delete(`/notes/${path}`);
   return data;
-}
-
-/** 语义搜索 */
-export async function searchNotes(query: string, topK = 5): Promise<ChunkResult[]> {
-  const { data } = await api.get("/search", {
-    params: { q: query, top_k: topK },
-  });
-  return data.results ?? [];
 }
 
 /** RAG 流式对话 — 使用 fetch POST + ReadableStream (在 store 中使用) */

@@ -1,27 +1,26 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { searchNotes, triggerIndex, type ChunkResult, type IndexResponse } from "../api";
+import { fetchNotes, type NoteInfo } from "../api";
 
 const emit = defineEmits<{
   refreshDone: [message: string];
-  selectResult: [result: ChunkResult];
+  searchResults: [results: NoteInfo[], query: string];
+  selectResult: [result: NoteInfo];
 }>();
 
 const query = ref("");
-const results = ref<ChunkResult[]>([]);
 const loading = ref(false);
-const searched = ref(false);
 
-// ── 语义搜索 ──
+// ── 按文件名/标题搜索笔记 ──
 
 async function doSearch() {
   if (!query.value.trim()) return;
   loading.value = true;
-  searched.value = true;
   try {
-    results.value = await searchNotes(query.value);
+    const results = await fetchNotes(query.value);
+    emit("searchResults", results, query.value);
   } catch {
-    results.value = [];
+    emit("searchResults", [], query.value);
   } finally {
     loading.value = false;
   }
@@ -29,8 +28,7 @@ async function doSearch() {
 
 function clearSearch() {
   query.value = "";
-  results.value = [];
-  searched.value = false;
+  emit("searchResults", [], "");
 }
 
 // ── 刷新索引（集成在搜索框内） ──
@@ -41,8 +39,8 @@ async function handleRefresh() {
   if (refreshing.value) return;
   refreshing.value = true;
   try {
-    const res: IndexResponse = await triggerIndex();
-    emit("refreshDone", res.message);
+    const results = await fetchNotes(query.value.trim() || undefined);
+    emit("searchResults", results, "");
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     emit("refreshDone", `❌ ${msg}`);
@@ -112,29 +110,5 @@ async function handleRefresh() {
       <span class="w-3 h-3 rounded-full border-2 border-brandAccent/30 border-t-transparent animate-spin"></span>
       搜索中…
     </div>
-
-    <!-- 空结果 -->
-    <div v-else-if="searched && results.length === 0 && !loading" class="mt-3 text-xs text-brandGray-400 italic">
-      未找到匹配结果
-    </div>
-
-    <!-- 结果列表 -->
-    <ul v-else-if="results.length" class="mt-2 space-y-1.5">
-      <li
-        v-for="(r, i) in results"
-        :key="i"
-        @click="emit('selectResult', r)"
-        class="group bg-white rounded-lg px-3 py-2 border border-brandAccent/10 text-sm
-               cursor-pointer transition-all hover:border-brandAccent/25 hover:shadow-sm"
-      >
-        <p class="text-brandGray-700 text-xs leading-relaxed line-clamp-2">{{ r.content }}</p>
-        <div class="flex items-center gap-2 mt-1.5">
-          <span class="text-[10px] text-brandGray-400 truncate">{{ r.title || r.source }}</span>
-          <span class="text-[10px] text-brandAccent font-medium ml-auto">
-            {{ (r.score * 100).toFixed(0) }}%
-          </span>
-        </div>
-      </li>
-    </ul>
   </div>
 </template>

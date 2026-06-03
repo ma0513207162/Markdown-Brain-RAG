@@ -44,14 +44,14 @@ class IndexResponse(BaseModel):
 
 class SearchRequest(BaseModel):
     """GET /api/search 的查询参数 (也可作为 POST body)"""
-    q: str = Field(..., min_length=1, description="用户查询字符串")
-    top_k: int = Field(default=5, ge=1, le=50, description="返回 Top-K 条结果")
+    q: str = Field(..., min_length=1, description="搜索关键词, 匹配文件名或标题")
+    top_k: int = Field(default=20, ge=1, le=100, description="返回 Top-K 条结果")
 
 
 class SearchResponse(BaseModel):
     """GET /api/search 的响应"""
     query: str = Field(..., description="原始查询")
-    results: list[ChunkResult] = Field(default_factory=list, description="检索结果列表")
+    results: list[ChunkResult] = Field(default_factory=list, description="按文件名匹配的笔记列表")
     total: int = Field(0, description="本次返回的结果数量")
 
 

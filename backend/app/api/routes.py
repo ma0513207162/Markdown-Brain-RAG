@@ -62,8 +62,12 @@ def _reload_api_key_from_db():
 # ============================================================
 
 @router.get("/notes", response_model=list[NoteInfo])
-async def list_notes():
-    """获取 data/markdown/ 下的所有 .md 文件信息 + 已索引数量
+async def list_notes(
+    query: str | None = Query(default=None, description="按文件名或标题模糊搜索"),
+):
+    """获取 data/markdown/ 下的所有 .md 文件信息
+
+    支持可选的 query 参数, 按文件名 (含 stem) 或 frontmatter title 模糊过滤。
 
     返回:
         笔记元信息列表, 每个元素含 path / title / size_bytes / last_modified
@@ -85,6 +89,13 @@ async def list_notes():
                             break
         except Exception:
             pass
+
+        # ── 按 query 过滤 ──
+        if query:
+            q = query.lower()
+            stem = fp.stem.lower()
+            if q not in stem and q not in title.lower():
+                continue
 
         stat = fp.stat()
         mtime_iso = datetime.fromtimestamp(stat.st_mtime).isoformat()
