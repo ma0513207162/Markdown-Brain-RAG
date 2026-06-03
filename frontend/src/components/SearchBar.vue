@@ -4,6 +4,7 @@ import { searchNotes, triggerIndex, type ChunkResult, type IndexResponse } from 
 
 const emit = defineEmits<{
   refreshDone: [message: string];
+  selectResult: [result: ChunkResult];
 }>();
 
 const query = ref("");
@@ -122,8 +123,9 @@ async function handleRefresh() {
       <li
         v-for="(r, i) in results"
         :key="i"
+        @click="emit('selectResult', r)"
         class="group bg-white rounded-lg px-3 py-2 border border-brandAccent/10 text-sm
-               cursor-default transition-all hover:border-brandAccent/25 hover:shadow-sm"
+               cursor-pointer transition-all hover:border-brandAccent/25 hover:shadow-sm"
       >
         <p class="text-brandGray-700 text-xs leading-relaxed line-clamp-2">{{ r.content }}</p>
         <div class="flex items-center gap-2 mt-1.5">

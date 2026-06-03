@@ -3,8 +3,9 @@ import { ref, nextTick } from "vue";
 import Landing from "./views/Landing.vue";
 import Home from "./views/Home.vue";
 import SettingsPage from "./views/SettingsPage.vue";
+import NotesPage from "./views/NotesPage.vue";
 
-type ViewName = "landing" | "home" | "settings";
+type ViewName = "landing" | "home" | "settings" | "notes";
 const currentView = ref<ViewName>("home");
 
 function enterApp() {
@@ -19,6 +20,10 @@ function goToSettings() {
 function goToHome() {
   currentView.value = "home";
 }
+
+function goToNotes() {
+  currentView.value = "notes";
+}
 </script>
 
 <template>
@@ -27,6 +32,9 @@ function goToHome() {
 
   <!-- ═══ 设置页 ═══ -->
   <SettingsPage v-else-if="currentView === 'settings'" @back="goToHome" />
+
+  <!-- ═══ 笔记管理页 ═══ -->
+  <NotesPage v-else-if="currentView === 'notes'" @back="goToHome" />
 
   <!-- ═══ 主工作区 ═══ -->
   <div v-else class="min-h-screen text-brandGray-700 flex flex-col">
@@ -49,6 +57,19 @@ function goToHome() {
       <div class="flex items-center gap-3">
         <span class="hidden sm:inline text-[10px] text-brandGray-400">DeepSeek + ChromaDB</span>
         <span class="w-1.5 h-1.5 rounded-full bg-brandAccent"></span>
+
+        <button
+          @click="goToNotes"
+          class="flex items-center gap-1 text-[11px] text-brandGray-400 hover:text-brandGray-600
+                 px-2 py-1 rounded-md hover:bg-brandAccent/8 transition-all"
+          title="笔记管理"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          笔记
+        </button>
 
         <button
           @click="goToSettings"
