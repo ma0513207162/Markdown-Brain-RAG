@@ -31,7 +31,7 @@ function clearSearch() {
   emit("searchResults", [], "");
 }
 
-// ── 刷新索引（集成在搜索框内） ──
+// ── 重新发送搜索请求 ──
 
 const refreshing = ref(false);
 
@@ -41,9 +41,8 @@ async function handleRefresh() {
   try {
     const results = await fetchNotes(query.value.trim() || undefined);
     emit("searchResults", results, "");
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    emit("refreshDone", `❌ ${msg}`);
+  } catch {
+    // 静默失败
   } finally {
     refreshing.value = false;
   }
