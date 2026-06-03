@@ -143,3 +143,6 @@ dist/
 *.local
 *.tsbuildinfo
 /data/markdown/
+data/app.db-wal
+data/app.db-shm
+

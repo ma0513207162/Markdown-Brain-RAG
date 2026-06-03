@@ -2,20 +2,31 @@
 import { ref, nextTick } from "vue";
 import Landing from "./views/Landing.vue";
 import Home from "./views/Home.vue";
-import SettingsDialog from "./components/SettingsDialog.vue";
+import SettingsPage from "./views/SettingsPage.vue";
 
-const showLanding = ref(false);
-const showSettings = ref(false);
+type ViewName = "landing" | "home" | "settings";
+const currentView = ref<ViewName>("home");
 
 function enterApp() {
-  showLanding.value = false;
+  currentView.value = "home";
   nextTick(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+}
+
+function goToSettings() {
+  currentView.value = "settings";
+}
+
+function goToHome() {
+  currentView.value = "home";
 }
 </script>
 
 <template>
   <!-- ═══ Landing ═══ -->
-  <Landing v-if="showLanding" @enter="enterApp" />
+  <Landing v-if="currentView === 'landing'" @enter="enterApp" />
+
+  <!-- ═══ 设置页 ═══ -->
+  <SettingsPage v-else-if="currentView === 'settings'" @back="goToHome" />
 
   <!-- ═══ 主工作区 ═══ -->
   <div v-else class="min-h-screen text-brandGray-700 flex flex-col">
@@ -40,7 +51,7 @@ function enterApp() {
         <span class="w-1.5 h-1.5 rounded-full bg-brandAccent"></span>
 
         <button
-          @click="showSettings = true"
+          @click="goToSettings"
           class="flex items-center gap-1 text-[11px] text-brandGray-400 hover:text-brandGray-600
                  px-2 py-1 rounded-md hover:bg-brandAccent/8 transition-all"
           title="设置"
@@ -55,7 +66,7 @@ function enterApp() {
         </button>
 
         <button
-          @click="showLanding = true"
+          @click="currentView = 'landing'"
           class="text-[11px] text-brandGray-400 hover:text-brandGray-600
                  px-2 py-1 rounded-md hover:bg-brandAccent/8 transition-all"
         >
@@ -67,9 +78,6 @@ function enterApp() {
     <main class="flex-1 flex">
       <Home />
     </main>
-
-    <!-- ═══ 设置弹窗 ═══ -->
-    <SettingsDialog v-if="showSettings" @close="showSettings = false" />
   </div>
 </template>
 

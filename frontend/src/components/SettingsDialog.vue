@@ -294,7 +294,7 @@ function handleClose() {
               <span class="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
               保存中…
             </span>
-            <span v-else>💾 保存</span>
+            <span v-else> 保存</span>
           </button>
         </div>
       </div>
