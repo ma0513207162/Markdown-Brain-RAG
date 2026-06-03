@@ -166,7 +166,12 @@ function formatTime(iso: string): string {
   }
 }
 
-onMounted(loadNotes);
+onMounted(async () => {
+  await Promise.all([
+    loadNotes(),
+    store.loadFromBackend(),
+  ]);
+});
 </script>
 
 <template>

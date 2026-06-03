@@ -11,6 +11,8 @@ from backend.app.db import chroma_client
 def retrieve_context(
     query: str,
     top_k: int = settings.TOP_K,
+    api_key: str | None = None,
+    base_url: str | None = None,
 ) -> tuple[list[dict], str]:
     """语义检索主函数
 
@@ -37,7 +39,7 @@ def retrieve_context(
         raise ValueError("查询字符串不能为空")
 
     # ── 1. 向量化 ──
-    query_embedding = embed_batch([query])[0]
+    query_embedding = embed_batch([query], api_key=api_key, base_url=base_url)[0]
 
     # ── 2. ChromaDB 检索 ──
     raw = chroma_client.search(

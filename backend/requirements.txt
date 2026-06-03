@@ -1,26 +1,12 @@
-# Markdown-Brain-RAG 后端依赖
-# 安装: pip install -r backend/requirements.txt
-
-# --- Web 框架 ---
 fastapi>=0.111.0
 uvicorn[standard]>=0.29.0
 python-multipart>=0.0.9
-
-# --- 向量数据库 ---
 chromadb>=0.5.0
-
-# --- DeepSeek / LLM ---
-openai>=1.30.0          # 兼容 DeepSeek API
-
-# --- 工具 ---
+openai>=1.30.0         
 python-dotenv>=1.0.1
-httpx>=0.27.0            # 异步 HTTP
-tiktoken>=0.7.0          # Token 计数
-
-# --- Markdown 解析 ---
+httpx>=0.27.0            
+tiktoken>=0.7.0          
 markdown>=3.6
-PyYAML>=6.0              # frontmatter 解析
-
-# --- 测试 ---
+PyYAML>=6.0              
 pytest>=8.2.0
-httpx  # (已在上方声明，test client 依赖)
+httpx 

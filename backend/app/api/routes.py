@@ -26,9 +26,35 @@ from backend.app.core.vectorizer import embed_batch
 from backend.app.core.retriever import retrieve_context
 from backend.app.core.llm import stream_chat_with_rag
 from backend.app.db import chroma_client
+from backend.app.db.database import get_setting
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+# ── 辅助: 从 SQLite 读取 Key 覆盖运行时配置 ──
+
+def _reload_api_key_from_db():
+    """从 settings 表读取 API Key 并覆盖运行时配置
+
+    用户通过前端设置页更新 Key 后立即生效，无需重启服务。
+    """
+    db_key = get_setting("DEEPSEEK_API_KEY")
+    if db_key:
+        settings.DEEPSEEK_API_KEY = db_key
+        logger.info("🔑 DEEPSEEK_API_KEY 已从 DB 加载 (覆盖 .env)")
+
+    db_url = get_setting("DEEPSEEK_BASE_URL")
+    if db_url:
+        settings.DEEPSEEK_BASE_URL = db_url
+
+    db_chat_model = get_setting("CHAT_MODEL")
+    if db_chat_model:
+        settings.CHAT_MODEL = db_chat_model
+
+    db_embed_model = get_setting("EMBEDDING_MODEL")
+    if db_embed_model:
+        settings.EMBEDDING_MODEL = db_embed_model
 
 
 # ============================================================

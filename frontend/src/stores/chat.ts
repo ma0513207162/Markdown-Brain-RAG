@@ -1,9 +1,19 @@
 import { defineStore } from "pinia";
-import { ref, computed, watch, nextTick } from "vue";
+import { ref, computed, nextTick } from "vue";
 import { chatStreamFetch } from "../api";
+import {
+  fetchSessions as apiFetchSessions,
+  fetchSession as apiFetchSession,
+  createSession as apiCreateSession,
+  updateSession as apiUpdateSession,
+  deleteSessionApi,
+  type Message as ApiMessage,
+  type Session as ApiSession,
+  type SessionMeta,
+} from "../api";
 
 // ════════════════════════════════════════════════════
-//  类型定义
+//  类型定义 (前端使用 camelCase)
 // ════════════════════════════════════════════════════
 
 export interface Source {
@@ -30,44 +40,32 @@ export interface ChatSession {
   id: string;
   title: string;
   messages: Message[];
-  createdAt: string;
+  createdAt: string;   // 前端 camelCase
+  updatedAt: string;
 }
 
 // ════════════════════════════════════════════════════
-//  LocalStorage 持久化
+//  Helper: API snake_case ↔ 前端 camelCase
 // ════════════════════════════════════════════════════
 
-const STORAGE_KEY = "mbrain_sessions";
-const ACTIVE_KEY = "mbrain_active_session";
-
-function loadSessions(): Record<string, ChatSession> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+function apiToSession(api: ApiSession): ChatSession {
+  return {
+    id: api.id,
+    title: api.title,
+    messages: api.messages as Message[],
+    createdAt: api.created_at,
+    updatedAt: api.updated_at,
+  };
 }
 
-function saveSessions(sessions: Record<string, ChatSession>) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
-  } catch {
-    // storage full — 静默忽略
-  }
-}
-
-function loadActiveId(): string | null {
-  return localStorage.getItem(ACTIVE_KEY);
-}
-
-function saveActiveId(id: string) {
-  localStorage.setItem(ACTIVE_KEY, id);
-}
-
-let _idCounter = Date.now();
-function generateId(): string {
-  return `session_${++_idCounter}`;
+function metaToSessionMeta(meta: SessionMeta): ChatSession {
+  return {
+    id: meta.id,
+    title: meta.title,
+    messages: [],
+    createdAt: meta.created_at,
+    updatedAt: meta.updated_at,
+  };
 }
 
 function extractTitle(messages: Message[]): string {
@@ -116,11 +114,12 @@ function handleSSEEvent(eventType: string, payload: string, msg: Message) {
 // ════════════════════════════════════════════════════
 
 export const useChatStore = defineStore("chat", () => {
-  // ── 多会话状态 ──
-  const sessions = ref<Record<string, ChatSession>>(loadSessions());
-  const currentSessionId = ref<string | null>(loadActiveId());
+  // ── 多会话状态 (内存缓存, 后端 SQLite 是真实来源) ──
+  const sessions = ref<Record<string, ChatSession>>({});
+  const currentSessionId = ref<string | null>(null);
+  const loaded = ref(false); // 是否已从后端加载
 
-  // ── 当前会话的消息（快捷引用） ──
+  // ── 当前会话的消息 ──
   const messages = computed<Message[]>({
     get() {
       const sid = currentSessionId.value;
@@ -134,93 +133,184 @@ export const useChatStore = defineStore("chat", () => {
     },
   });
 
-  // ── 会话列表（按创建时间倒序） ──
+  // ── 会话列表 (按 updatedAt 倒序) ──
   const sessionList = computed(() =>
     Object.values(sessions.value).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
     ),
   );
 
   const isStreaming = ref(false);
   const scrollTrigger = ref(0);
 
-  // ── 观察变化并持久化 ──
-  watch(sessions, (val) => saveSessions(val), { deep: true });
-  watch(currentSessionId, (id) => {
-    if (id) saveActiveId(id);
-  });
+  // ════════════════════════════════════════════════════
+  //  初始化: 从后端加载所有会话
+  // ════════════════════════════════════════════════════
 
-  // ── 如果没有会话，自动创建一个 ──
-  function _ensureSession() {
-    if (!currentSessionId.value || !sessions.value[currentSessionId.value]) {
-      createNewSession();
+  async function loadFromBackend() {
+    try {
+      const metas = await apiFetchSessions();
+      const map: Record<string, ChatSession> = {};
+      for (const m of metas) {
+        const s = metaToSessionMeta(m);
+        map[s.id] = s;
+      }
+      sessions.value = map;
+
+      // 如果有会话, 自动切换到第一个并加载消息
+      const ids = Object.keys(map);
+      if (ids.length > 0) {
+        currentSessionId.value = ids[0];
+        await _loadSessionMessages(ids[0]);
+      }
+    } catch {
+      // 后端不可用时, 本地会创建一个空会话
+    }
+    loaded.value = true;
+  }
+
+  async function _loadSessionMessages(sessionId: string) {
+    try {
+      const apiSession = await apiFetchSession(sessionId);
+      if (sessions.value[sessionId]) {
+        sessions.value[sessionId] = apiToSession(apiSession);
+      }
+    } catch {
+      // 静默忽略
     }
   }
 
-  /** 创建新会话并切换到它 */
-  function createNewSession() {
-    const id = generateId();
-    const session: ChatSession = {
-      id,
-      title: "新对话",
-      messages: [],
-      createdAt: new Date().toISOString(),
-    };
-    sessions.value[id] = session;
-    currentSessionId.value = id;
-    scrollTrigger.value++;
+  // ── 如果没有会话, 自动创建一个 ──
+  async function _ensureSession() {
+    if (!currentSessionId.value || !sessions.value[currentSessionId.value]) {
+      await createNewSession();
+    }
   }
 
-  /** 切换到指定会话 */
-  function switchSession(id: string) {
-    if (sessions.value[id] && id !== currentSessionId.value) {
+  // ════════════════════════════════════════════════════
+  //  createNewSession
+  // ════════════════════════════════════════════════════
+
+  async function createNewSession() {
+    try {
+      const apiSession = await apiCreateSession();
+      const session = apiToSession(apiSession);
+      sessions.value[session.id] = session;
+      currentSessionId.value = session.id;
+      scrollTrigger.value++;
+    } catch {
+      // 后端不可用时创建本地兜底
+      const id = `session_local_${Date.now()}`;
+      sessions.value[id] = {
+        id,
+        title: "新对话",
+        messages: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
       currentSessionId.value = id;
       scrollTrigger.value++;
     }
   }
 
-  /** 删除指定会话 */
-  function deleteSession(id: string) {
+  // ════════════════════════════════════════════════════
+  //  switchSession
+  // ════════════════════════════════════════════════════
+
+  async function switchSession(id: string) {
+    if (!sessions.value[id] || id === currentSessionId.value) return;
+
+    currentSessionId.value = id;
+    scrollTrigger.value++;
+
+    // 如果当前缓存的消息列表为空(仅元数据), 从后端加载
+    if (sessions.value[id].messages.length === 0) {
+      await _loadSessionMessages(id);
+    }
+  }
+
+  // ════════════════════════════════════════════════════
+  //  deleteSession
+  // ════════════════════════════════════════════════════
+
+  async function deleteSession(id: string) {
+    try {
+      await deleteSessionApi(id);
+    } catch {
+      // 后端删除失败也继续清理本地
+    }
+
     const { [id]: _, ...rest } = sessions.value;
     sessions.value = rest;
+
     if (currentSessionId.value === id) {
-      // 切到最近的一个，或创建新的
       const keys = Object.keys(rest);
       if (keys.length > 0) {
         currentSessionId.value = keys[0];
+        if (sessions.value[keys[0]]?.messages.length === 0) {
+          await _loadSessionMessages(keys[0]);
+        }
       } else {
-        createNewSession();
+        await createNewSession();
       }
     }
     scrollTrigger.value++;
   }
 
-  /** 清空当前对话 */
-  function clearMessages() {
+  // ════════════════════════════════════════════════════
+  //  持久化当前会话到后端
+  // ════════════════════════════════════════════════════
+
+  async function _persistCurrentSession() {
+    const sid = currentSessionId.value;
+    if (!sid || !sessions.value[sid]) return;
+
+    const session = sessions.value[sid];
+    try {
+      await apiUpdateSession(sid, {
+        messages: session.messages as ApiMessage[],
+        title: session.title,
+      });
+    } catch {
+      // 静默失败 — 下次会再同步
+    }
+  }
+
+  // ════════════════════════════════════════════════════
+  //  clearMessages
+  // ════════════════════════════════════════════════════
+
+  async function clearMessages() {
     const sid = currentSessionId.value;
     if (sid && sessions.value[sid]) {
       sessions.value[sid].messages = [];
+      sessions.value[sid].title = "新对话";
+      await _persistCurrentSession();
     }
     scrollTrigger.value++;
   }
 
-  /**
-   * 流式发送消息 — 自动关联当前会话
-   */
+  // ════════════════════════════════════════════════════
+  //  sendMessageStream
+  // ════════════════════════════════════════════════════
+
   async function sendMessageStream(query: string) {
     if (!query.trim() || isStreaming.value) return;
 
-    _ensureSession();
+    await _ensureSession();
     const sid = currentSessionId.value!;
     const session = sessions.value[sid];
 
     // ── 追加用户消息 ──
     session.messages.push({ role: "user", content: query });
 
-    // 自动生成标题（第一条用户消息）
+    // 自动生成标题
     if (session.title === "新对话") {
       session.title = extractTitle(session.messages);
     }
+
+    // 用户消息后持久化一次 (保存标题)
+    await _persistCurrentSession();
 
     isStreaming.value = true;
     nextTick(() => scrollTrigger.value++);
@@ -233,7 +323,7 @@ export const useChatStore = defineStore("chat", () => {
     };
     session.messages.push(assistantMsg);
 
-    // ── 构建历史（不含 error，不含当前占位） ──
+    // ── 构建历史 ──
     const history: HistoryMessage[] = session.messages
       .slice(0, -1)
       .filter((m): m is HistoryMessage => m.role !== "error")
@@ -255,6 +345,7 @@ export const useChatStore = defineStore("chat", () => {
       const decoder = new TextDecoder();
       let buffer = "";
       let currentEvent = "";
+      let chunkCount = 0;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -274,7 +365,8 @@ export const useChatStore = defineStore("chat", () => {
           }
         }
 
-        if (scrollTrigger.value % 10 === 0 || done) {
+        chunkCount++;
+        if (chunkCount % 20 === 0 || done) {
           nextTick(() => scrollTrigger.value++);
         }
       }
@@ -285,6 +377,9 @@ export const useChatStore = defineStore("chat", () => {
     } finally {
       isStreaming.value = false;
       nextTick(() => scrollTrigger.value++);
+
+      // ── 流式完成后持久化 ──
+      await _persistCurrentSession();
     }
   }
 
@@ -296,7 +391,9 @@ export const useChatStore = defineStore("chat", () => {
     sessionList,
     isStreaming,
     scrollTrigger,
+    loaded,
     // 方法
+    loadFromBackend,
     createNewSession,
     switchSession,
     deleteSession,

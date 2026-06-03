@@ -2,6 +2,7 @@
 向量化模块 — 调用 DeepSeek Embedding API 将文本转为向量
 
 与 OpenAI 客户端完全兼容, 仅替换 base_url 与 model 名称即可。
+支持运行时动态传入 API Key。
 """
 
 import time
@@ -9,36 +10,36 @@ from openai import OpenAI
 from backend.config import settings
 
 
-# ── 模块级客户端 (复用连接池) ──
-_client: OpenAI | None = None
+def _make_client(api_key: str | None = None, base_url: str | None = None) -> OpenAI:
+    """创建 OpenAI 客户端（每次调用新实例，避免全局单例跨请求污染）"""
+    return OpenAI(
+        api_key=api_key or settings.DEEPSEEK_API_KEY,
+        base_url=base_url or settings.DEEPSEEK_BASE_URL,
+    )
 
 
-def get_client() -> OpenAI:
-    """获取 OpenAI 兼容客户端 (单例, 复用 HTTP 连接池)"""
-    global _client
-    if _client is None:
-        _client = OpenAI(
-            api_key=settings.DEEPSEEK_API_KEY,
-            base_url=settings.DEEPSEEK_BASE_URL,
-        )
-    return _client
-
-
-def embed_text(text: str, model: str | None = None) -> list[float]:
+def embed_text(
+    text: str,
+    model: str | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
+) -> list[float]:
     """将单段文本向量化
 
     Args:
         text:  输入文本 (建议不超过 8192 tokens)
-        model: Embedding 模型名, 默认 settings.EMBEDDING_MODEL
+        model: Embedding 模型名
+        api_key:  动态 API Key
+        base_url: 动态 Base URL
 
     Returns:
-        浮点数向量 (例如 1024/1536/2048 维, 取决于模型)
+        浮点数向量
 
     Raises:
         openai.APIError:      API 调用失败
         openai.RateLimitError:  触发限频 (调用方应捕获并重试)
     """
-    client = get_client()
+    client = _make_client(api_key=api_key, base_url=base_url)
     resp = client.embeddings.create(
         model=model or settings.EMBEDDING_MODEL,
         input=text,
@@ -51,6 +52,8 @@ def embed_batch(
     model: str | None = None,
     batch_size: int = 20,
     sleep_sec: float = 0.05,
+    api_key: str | None = None,
+    base_url: str | None = None,
 ) -> list[list[float]]:
     """批量向量化 (自动分批 + 小间隔防限频)
 
@@ -62,11 +65,13 @@ def embed_batch(
         model:     Embedding 模型名
         batch_size:  每批最大条数 (DeepSeek 建议 ≤ 20)
         sleep_sec:   批间间隔 (秒)
+        api_key:    动态 API Key
+        base_url:   动态 Base URL
 
     Returns:
         与 texts 等长的向量列表 ``[[v1,...], [v2,...], ...]``
     """
-    client = get_client()
+    client = _make_client(api_key=api_key, base_url=base_url)
     model_name = model or settings.EMBEDDING_MODEL
     all_embeddings: list[list[float]] = []
 

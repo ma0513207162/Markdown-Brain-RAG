@@ -15,6 +15,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.routes import router
+from backend.app.api.settings import router as settings_router
+from backend.app.api.sessions import router as sessions_router
+from backend.app.db.database import init_db, get_setting
 
 # 确保日志能输出到终端 (uvicorn 环境)
 logging.basicConfig(
@@ -31,14 +34,34 @@ logger = logging.getLogger("backend.main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用启动时的初始化检查"""
-    # ── 启动检查: DEEPSEEK_API_KEY ──
     from backend.config import settings
+    from pathlib import Path
 
+    # ── 1. 初始化 SQLite ──
+    init_db()
+    logger.info(f"🗄️  SQLite 已就绪: data/app.db")
+
+    # ── 2. 从 DB 加载 API Key (优先于 .env) ──
+    db_key = get_setting("DEEPSEEK_API_KEY")
+    db_url = get_setting("DEEPSEEK_BASE_URL")
+    db_chat_model = get_setting("CHAT_MODEL")
+    db_embed_model = get_setting("EMBEDDING_MODEL")
+
+    if db_key:
+        settings.DEEPSEEK_API_KEY = db_key
+        logger.info(f"🔑 DEEPSEEK_API_KEY 已从 DB 加载 (覆盖 .env)")
+    if db_url:
+        settings.DEEPSEEK_BASE_URL = db_url
+    if db_chat_model:
+        settings.CHAT_MODEL = db_chat_model
+    if db_embed_model:
+        settings.EMBEDDING_MODEL = db_embed_model
+
+    # ── 3. 启动检查: DEEPSEEK_API_KEY ──
     if not settings.DEEPSEEK_API_KEY:
         logger.warning("=" * 60)
         logger.warning("  ⚠️  DEEPSEEK_API_KEY 未配置!")
-        logger.warning("  请在 .env 文件中填入你的 DeepSeek API Key")
-        logger.warning("  或设置环境变量 DEEPSEEK_API_KEY")
+        logger.warning("  请在 .env 文件或前端设置页中填入你的 DeepSeek API Key")
         logger.warning("=" * 60)
         logger.warning("  服务已启动, 但以下功能不可用:")
         logger.warning("    ❌ 全量索引  (POST /api/index/refresh)")
@@ -58,8 +81,7 @@ async def lifespan(app: FastAPI):
         logger.info(f"   Chat Model: {settings.CHAT_MODEL}")
         logger.info(f"   Embedding Model: {settings.EMBEDDING_MODEL}")
 
-    # ChromaDB 数据目录检查
-    from pathlib import Path
+    # ── 4. ChromaDB + Markdown 目录检查 ──
     chroma_dir = Path(settings.CHROMA_PERSIST_DIR)
     md_dir = Path(settings.MARKDOWN_DIR)
     chroma_dir.mkdir(parents=True, exist_ok=True)
@@ -68,7 +90,6 @@ async def lifespan(app: FastAPI):
     logger.info(f"📁 Markdown 目录:   {md_dir}")
 
     yield
-    # 关闭时的清理逻辑 (如有需要)
     logger.info("服务关闭")
 
 
@@ -100,6 +121,8 @@ app.add_middleware(
 
 # ── 路由 ──
 app.include_router(router, prefix="/api")
+app.include_router(settings_router, prefix="/api")
+app.include_router(sessions_router, prefix="/api")
 
 
 # ── 健康检查 ──

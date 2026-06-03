@@ -2,24 +2,19 @@
 DeepSeek Chat API — 异步 RAG 流式对话封装
 
 使用 AsyncOpenAI 客户端，以 async generator 形式逐个 yield token。
+支持运行时动态传入 API Key（在会话层设置的 Key 优先于 .env）。
 """
 
 from openai import AsyncOpenAI
 from backend.config import settings
 
-# ── 模块级异步客户端 (复用连接池) ──
-_client: AsyncOpenAI | None = None
 
-
-def get_async_client() -> AsyncOpenAI:
-    """获取 AsyncOpenAI 客户端 (单例)"""
-    global _client
-    if _client is None:
-        _client = AsyncOpenAI(
-            api_key=settings.DEEPSEEK_API_KEY,
-            base_url=settings.DEEPSEEK_BASE_URL,
-        )
-    return _client
+def _make_async_client(api_key: str | None = None, base_url: str | None = None) -> AsyncOpenAI:
+    """创建 AsyncOpenAI 客户端（每次调用新实例，避免全局单例跨请求污染）"""
+    return AsyncOpenAI(
+        api_key=api_key or settings.DEEPSEEK_API_KEY,
+        base_url=base_url or settings.DEEPSEEK_BASE_URL,
+    )
 
 
 SYSTEM_PROMPT_TEMPLATE = """你是用户的「本地第二大脑」AI 助手。
@@ -43,6 +38,8 @@ async def stream_chat_with_rag(
     query: str,
     context_text: str,
     history: list[dict] | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
 ) -> str:
     """异步流式 RAG 对话 — 逐个 yield token
 
@@ -52,6 +49,8 @@ async def stream_chat_with_rag(
         query:        用户当前提问
         context_text: retriever.retrieve_context 返回的纯文本上下文
         history:      可选的对话历史 [{"role":"user"/"assistant", "content":"..."}, ...]
+        api_key:      动态 API Key（None 则回退 .env）
+        base_url:     动态 Base URL（None 则回退 .env）
 
     Yields:
         每个 delta token (字符串)
@@ -61,8 +60,9 @@ async def stream_chat_with_rag(
         openai.APITimeoutError:  请求超时
         ValueError:              API Key 未配置
     """
-    if not settings.DEEPSEEK_API_KEY:
-        raise ValueError("DEEPSEEK_API_KEY 未配置, 请检查 .env 文件")
+    effective_key = api_key or settings.DEEPSEEK_API_KEY
+    if not effective_key:
+        raise ValueError("DEEPSEEK_API_KEY 未配置, 请检查 .env 文件或在设置页面配置")
 
     # ── 1. 构造 System Prompt ──
     context_block = context_text.strip() if context_text else "（当前没有检索到本地笔记内容）"
@@ -79,7 +79,7 @@ async def stream_chat_with_rag(
     messages.append({"role": "user", "content": query})
 
     # ── 3. 流式调用 DeepSeek Chat ──
-    client = get_async_client()
+    client = _make_async_client(api_key=api_key, base_url=base_url)
     stream = await client.chat.completions.create(
         model=settings.CHAT_MODEL,
         messages=messages,
