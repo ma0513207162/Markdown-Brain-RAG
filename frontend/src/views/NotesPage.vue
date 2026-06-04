@@ -36,8 +36,14 @@ const sortedNotes = computed(() =>
 async function loadNotes() {
   loadingNotes.value = true;
   try {
-    notes.value = await fetchNotes();
-    searchQuery.value = "";
+    if (searchQuery.value) {
+      // 有搜索关键词时，用后端搜索过滤
+      const filtered = await fetchNotes(searchQuery.value);
+      notes.value = filtered;
+    } else {
+      const all = await fetchNotes();
+      notes.value = all;
+    }
   } catch {
     notes.value = [];
   } finally {
@@ -360,7 +366,7 @@ onMounted(async () => {
             </button>
 
             <!-- 笔记图标列表（可滚动） -->
-            <div class="flex-1 overflow-y-auto min-h-0 w-full px-1 py-2 space-y-1 mt-1">
+            <div class="flex-1 overflow-y-auto overflow-x-hidden min-h-0 w-full px-1 py-2 space-y-1 mt-1">
               <div
                 v-for="note in sortedNotes"
                 :key="note.path"
@@ -380,14 +386,15 @@ onMounted(async () => {
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                 </button>
-                <!-- hover 悬浮弹出标题 -->
+                <!-- hover 悬浮弹出：文件名 + 标题 -->
                 <div
                   class="absolute left-[calc(100%+4px)] top-0 hidden group-hover/session:block hover:block z-50 pointer-events-none"
                 >
                   <div
-                    class="bg-white rounded-lg shadow-lg border border-brandAccent/15 px-3 py-1.5 whitespace-nowrap text-xs text-brandGray-700 max-w-48 truncate"
+                    class="bg-white rounded-lg shadow-lg border border-brandAccent/15 px-3 py-1.5 text-xs text-brandGray-700 max-w-56"
                   >
-                    {{ note.title || note.path }}
+                    <div class="truncate font-medium">{{ note.path.split('/').pop() || note.path }}</div>
+                    <div v-if="note.title" class="text-brandGray-400 truncate mt-0.5">{{ note.title }}</div>
                   </div>
                 </div>
               </div>
@@ -467,16 +474,20 @@ onMounted(async () => {
                     'bg-brandAccent/10 border-brandAccent/25': selectedNote?.path === note.path,
                     'border-transparent hover:bg-brandAccent/6': selectedNote?.path !== note.path,
                   }"
-                  class="group flex items-center gap-2 px-2.5 py-2.5 rounded-lg border cursor-pointer transition-all"
+                  class="group relative flex items-center gap-2 px-2.5 py-2.5 rounded-lg border cursor-pointer transition-all"
                 >
                   <svg class="w-4 h-4 shrink-0 text-brandGray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   <div class="flex-1 min-w-0">
-                    <p class="text-xs text-brandGray-700 truncate font-medium">{{ note.title || note.path }}</p>
+                    <!-- 悬浮显示完整文件名 -->
+                    <p
+                      class="text-xs text-brandGray-700 truncate font-medium"
+                      :title="note.path.split('/').pop() || note.path"
+                    >{{ note.title || note.path }}</p>
                     <p class="text-[10px] text-brandGray-400 truncate flex items-center gap-1">
-                      <span>{{ note.path }}</span>
+                      <span :title="note.path">{{ note.path }}</span>
                       <span class="text-brandGray-300">·</span>
                       <span>{{ formatSize(note.size_bytes) }}</span>
                       <span v-if="note.last_modified" class="text-brandGray-300">·</span>

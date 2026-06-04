@@ -1,12 +1,27 @@
 <script setup lang="ts">
-import { ref, nextTick } from "vue";
+import { ref, nextTick, onMounted, watch } from "vue";
 import Landing from "./views/Landing.vue";
 import Home from "./views/Home.vue";
 import SettingsPage from "./views/SettingsPage.vue";
 import NotesPage from "./views/NotesPage.vue";
 
 type ViewName = "landing" | "home" | "settings" | "notes";
-const currentView = ref<ViewName>("home");
+
+const STORAGE_KEY = "markdown-brain-current-view";
+
+function loadSavedView(): ViewName {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved && ["landing", "home", "settings", "notes"].includes(saved)) {
+    return saved as ViewName;
+  }
+  return "home";
+}
+
+const currentView = ref<ViewName>(loadSavedView());
+
+watch(currentView, (val) => {
+  localStorage.setItem(STORAGE_KEY, val);
+});
 
 function enterApp() {
   currentView.value = "home";

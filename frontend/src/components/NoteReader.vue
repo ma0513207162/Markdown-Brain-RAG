@@ -55,17 +55,6 @@ watch(
       class="flex items-center justify-between px-5 md:px-8 py-3 border-b border-brandAccent/10 shrink-0"
     >
       <div class="flex items-center gap-3 min-w-0">
-        <!-- 返回按钮 -->
-        <button
-          @click="emit('close')"
-          class="w-8 h-8 flex items-center justify-center rounded-lg text-brandGray-400 hover:text-brandGray-600 hover:bg-brandAccent/8 transition-all shrink-0"
-          title="返回对话"
-        >
-          <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 12H5m0 0l7 7m-7-7l7-7" />
-          </svg>
-        </button>
-
         <!-- 标题 -->
         <div class="min-w-0">
           <h2 class="text-sm font-semibold text-brandGray-700 truncate">
