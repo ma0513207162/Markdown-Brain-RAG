@@ -269,7 +269,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-brandBg text-brandGray-700 flex flex-col">
+  <div class="h-screen bg-brandBg text-brandGray-700 flex flex-col overflow-hidden">
     <!-- ═══ 顶部导航 ═══ -->
     <header
       class="sticky top-0 z-10 bg-brandBg/80 backdrop-blur-lg border-b border-brandAccent/15
@@ -312,12 +312,13 @@ onMounted(async () => {
     </header>
 
     <!-- ═══ 主体：左列表 + 右阅读器 ═══ -->
-    <main class="flex-1 flex h-[calc(100vh-57px)]">
+    <main class="flex-1 flex min-h-0 overflow-hidden">
       <!-- ── 左侧笔记列表面板 — 可折叠 (w-80 ↔ w-14) ── -->
       <aside
         :class="sidebarCollapsed ? 'w-14' : 'w-80'"
         class="relative shrink-0 border-r border-brandAccent/15 bg-brandBg/60
-               flex flex-col self-stretch transition-all duration-300 ease-in-out"
+               flex flex-col self-stretch overflow-hidden
+               transition-all duration-300 ease-in-out"
         @dragenter="onDragEnter"
         @dragleave="onDragLeave"
         @dragover="onDragOver"
@@ -405,11 +406,8 @@ onMounted(async () => {
 
           <!-- ── 展开状态 ── -->
           <div v-else class="flex flex-col min-h-0 flex-1 overflow-hidden">
-            <!-- 占位，仅保留 flex 结构 -->
-            <div class="px-4 pt-3 pb-2 shrink-0"></div>
-
             <!-- 上传按钮 -->
-            <div class="px-3 pb-2 shrink-0">
+            <div class="px-3 pt-3 pb-2 shrink-0">
               <button
                 @click="triggerUpload"
                 :disabled="uploading"
@@ -544,7 +542,7 @@ onMounted(async () => {
       </aside>
 
       <!-- ── 右侧：阅读器 / 空状态 ── -->
-      <section class="flex-1 min-w-0 flex flex-col bg-brandBg/40">
+      <section class="flex-1 min-w-0 min-h-0 flex flex-col bg-brandBg/40 overflow-hidden">
         <NoteReader
           v-if="selectedNote"
           :note="selectedNote"
@@ -569,12 +567,19 @@ onMounted(async () => {
 <style scoped>
 .note-scroll-area {
   overflow-y: auto !important;
+  scrollbar-gutter: stable;
 }
 .note-scroll-area::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
+}
+.note-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
 }
 .note-scroll-area::-webkit-scrollbar-thumb {
   background: #d1d5db;
   border-radius: 999px;
+}
+.note-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
 }
 </style>

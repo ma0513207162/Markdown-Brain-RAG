@@ -287,4 +287,22 @@ watch(
   margin-right: 0.3em;
   accent-color: #2d3748;
 }
+
+/* ── 笔记内容区滚动条 ── */
+.markdown-reader {
+  scrollbar-gutter: stable;
+}
+.markdown-reader::-webkit-scrollbar {
+  width: 5px;
+}
+.markdown-reader::-webkit-scrollbar-track {
+  background: transparent;
+}
+.markdown-reader::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 999px;
+}
+.markdown-reader::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
 </style>
