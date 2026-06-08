@@ -49,7 +49,7 @@ async function handleSave() {
   try {
     const payload: AppSettings = {};
     for (const [key, value] of Object.entries(form.value)) {
-      payload[key] = value.trim();
+      payload[key] = String(value).trim();
     }
     await saveSettings(payload);
     saveMessage.value = "✅ 保存成功";
