@@ -2,10 +2,12 @@
 import { ref, computed, onMounted } from "vue";
 import SearchBar from "../components/SearchBar.vue";
 import NoteReader from "../components/NoteReader.vue";
+import ConfirmDialog from "../components/ConfirmDialog.vue";
 import {
   fetchNotes,
   uploadNote,
   deleteNote,
+  indexNote,
   triggerIndex,
   type NoteInfo,
 } from "../api";
@@ -228,11 +230,23 @@ function handleSearchSelect(result: NoteInfo) {
 // ═══════════════════════════════════════════════════════════
 
 const deletingPath = ref<string | null>(null);
+const indexingPath = ref<string | null>(null);
 
-async function handleDeleteNote(note: NoteInfo) {
-  const confirmed = window.confirm(`确定删除「${note.title || note.path}」？\n删除后需要刷新索引才能同步。`);
-  if (!confirmed) return;
+// ── 删除确认弹窗 ──
+const confirmDelete = ref<{ visible: boolean; note: NoteInfo | null }>({
+  visible: false,
+  note: null,
+});
 
+function handleDeleteNote(note: NoteInfo) {
+  confirmDelete.value = { visible: true, note };
+}
+
+async function confirmDeleteNote() {
+  const note = confirmDelete.value.note;
+  if (!note) return;
+
+  confirmDelete.value = { visible: false, note: null };
   deletingPath.value = note.path;
   try {
     await deleteNote(note.path);
@@ -246,6 +260,30 @@ async function handleDeleteNote(note: NoteInfo) {
     alert(`删除失败: ${msg}`);
   } finally {
     deletingPath.value = null;
+  }
+}
+
+function cancelDeleteNote() {
+  confirmDelete.value = { visible: false, note: null };
+}
+
+// ═══════════════════════════════════════════════════════════
+//  单篇索引
+// ═══════════════════════════════════════════════════════════
+
+async function handleIndexNote(note: NoteInfo) {
+  indexingPath.value = note.path;
+  try {
+    const res = await indexNote(note.path);
+    indexMessage.value = res.message;
+    await loadNotes(); // 刷新状态，灰点变绿点
+    setTimeout(() => { indexMessage.value = ""; }, 3000);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    indexMessage.value = `❌ 索引失败: ${msg}`;
+    setTimeout(() => { indexMessage.value = ""; }, 3000);
+  } finally {
+    indexingPath.value = null;
   }
 }
 
@@ -520,6 +558,27 @@ onMounted(async () => {
                       <span v-if="note.last_modified">{{ formatTime(note.last_modified) }}</span>
                     </p>
                   </div>
+                  <!-- 索引按钮 (仅未索引时显示，hover 可见) -->
+                  <button
+                    v-if="!note.indexed"
+                    @click.stop="handleIndexNote(note)"
+                    :disabled="indexingPath === note.path"
+                    class="shrink-0 p-1 rounded text-brandGray-400 opacity-0 group-hover:opacity-100
+                           hover:text-blue-500 hover:bg-blue-50 transition-all disabled:opacity-30"
+                    title="索引此笔记"
+                  >
+                    <svg
+                      v-if="indexingPath !== note.path"
+                      class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    >
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span
+                      v-else
+                      class="block w-3.5 h-3.5 rounded-full border-2 border-brandGray-400 border-t-transparent animate-spin"
+                    ></span>
+                  </button>
                   <!-- 删除按钮 (hover 可见) -->
                   <button
                     @click.stop="handleDeleteNote(note)"
@@ -598,6 +657,18 @@ onMounted(async () => {
         </div>
       </section>
     </main>
+
+    <!-- ═══ 删除确认弹窗 ═══ -->
+    <ConfirmDialog
+      :visible="confirmDelete.visible"
+      title="删除笔记"
+      :message="`确定删除「${confirmDelete.note?.title || confirmDelete.note?.path || ''}」？\n删除后索引将自动同步。`"
+      confirm-text="删除"
+      cancel-text="取消"
+      :danger="true"
+      @confirm="confirmDeleteNote"
+      @cancel="cancelDeleteNote"
+    />
   </div>
 </template>
 

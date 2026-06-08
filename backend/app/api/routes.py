@@ -330,6 +330,91 @@ async def delete_note(path: str):
 
 
 # ============================================================
+#  POST /notes/{path}/index — 单篇笔记增量索引
+# ============================================================
+
+@router.post(
+    "/notes/{path:path}/index",
+    response_model=IndexResponse,
+    responses={400: {"model": ErrorResponse}, 500: {"model": ErrorResponse}},
+)
+async def index_single_note(path: str):
+    """对指定笔记进行增量索引（向量化并写入 ChromaDB）
+
+    路径参数为相对于 data/markdown/ 的路径。
+    安全校验: 拒绝包含 '..' 的路径穿越。
+    """
+    # ── 路径穿越防护 ──
+    if ".." in path.split("/") or path.startswith("/"):
+        raise HTTPException(status_code=400, detail="非法的路径")
+
+    # ── 查找文件 ──
+    file_path = Path(settings.MARKDOWN_DIR) / path
+
+    if not file_path.exists():
+        for ext in settings.SUPPORTED_EXTENSIONS:
+            candidate = file_path.with_suffix(ext)
+            if candidate.exists():
+                file_path = candidate
+                break
+        else:
+            raise HTTPException(status_code=404, detail=f"笔记 '{path}' 未找到")
+
+    if not file_path.is_file():
+        raise HTTPException(status_code=400, detail="路径不是文件")
+
+    source_name = file_path.name
+
+    # ── 分块 ──
+    try:
+        records = load_and_chunk_single(file_path)
+    except Exception as e:
+        logger.error(f"分块失败: {file_path}, {e}")
+        raise HTTPException(status_code=500, detail=f"文件处理失败: {str(e)}")
+
+    if not records:
+        return IndexResponse(
+            status="ok",
+            count=0,
+            files_count=0,
+            message=f"'{source_name}' 内容为空，未生成任何分块",
+        )
+
+    # ── 向量化 ──
+    texts = [r.text for r in records]
+    try:
+        embeddings = embed_batch(texts)
+    except Exception as e:
+        logger.error(f"向量化失败: {file_path}, {e}")
+        raise HTTPException(status_code=500, detail=f"向量化失败: {str(e)}")
+
+    # ── 写入 ChromaDB（先删旧数据） ──
+    ids = [f"{file_path.stem}_{i}" for i, r in enumerate(records)]
+    metadatas = [r.metadata for r in records]
+
+    try:
+        chroma_client.delete_by_source(source_name)
+        chroma_client.add_documents(
+            ids=ids,
+            embeddings=embeddings,
+            metadatas=metadatas,
+            documents=texts,
+        )
+    except Exception as e:
+        logger.error(f"写入 ChromaDB 失败: {file_path}, {e}")
+        raise HTTPException(status_code=500, detail=f"写入 ChromaDB 失败: {str(e)}")
+
+    logger.info(f"单篇索引完成: {source_name}, {len(records)} chunks")
+
+    return IndexResponse(
+        status="ok",
+        count=len(records),
+        files_count=1,
+        message=f"✅ '{source_name}' 索引成功，共 {len(records)} 个文本片段",
+    )
+
+
+# ============================================================
 #  POST /index/refresh — 一键全量重索引
 # ============================================================
 

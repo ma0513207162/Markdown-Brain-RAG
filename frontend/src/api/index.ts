@@ -70,6 +70,12 @@ export async function deleteNote(path: string): Promise<{ status: string; messag
   return data;
 }
 
+/** 对指定笔记进行增量索引 */
+export async function indexNote(path: string): Promise<IndexResponse> {
+  const { data } = await api.post<IndexResponse>(`/notes/${encodeURIComponent(path)}/index`);
+  return data;
+}
+
 /** RAG 流式对话 — 使用 fetch POST + ReadableStream (在 store 中使用) */
 export async function chatStreamFetch(
   query: string,
