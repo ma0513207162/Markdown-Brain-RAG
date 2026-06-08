@@ -59,7 +59,7 @@ function goToNotesManager() {
   <NotesPage v-else-if="currentView === 'notes'" @back="goToHome" @go-to-notes-manager="goToNotesManager" />
 
   <!-- ═══ 笔记库 (独立网格页面) ═══ -->
-  <NotesManagerPage v-else-if="currentView === 'notes-manager'" @back="goToHome" />
+  <NotesManagerPage v-else-if="currentView === 'notes-manager'" @back="goToNotes" />
 
   <!-- ═══ 主工作区 ═══ -->
   <div v-else class="min-h-screen text-brandGray-700 flex flex-col">
