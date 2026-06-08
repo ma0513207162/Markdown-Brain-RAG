@@ -160,6 +160,7 @@ export interface SessionMeta {
   title: string;
   created_at: string;
   updated_at: string;
+  pinned: boolean;
 }
 
 export interface Source {
@@ -183,6 +184,7 @@ export interface Session {
   messages: Message[];
   created_at: string;
   updated_at: string;
+  pinned: boolean;
 }
 
 /** 获取所有会话列表 (不含 messages 正文) */
@@ -218,6 +220,12 @@ export async function updateSession(
 /** 删除会话 */
 export async function deleteSessionApi(id: string): Promise<{ status: string; message: string }> {
   const { data } = await api.delete(`/sessions/${encodeURIComponent(id)}`);
+  return data;
+}
+
+/** 切换会话固定状态 */
+export async function togglePinSessionApi(id: string): Promise<Session> {
+  const { data } = await api.put<Session>(`/sessions/${encodeURIComponent(id)}/pin`);
   return data;
 }
 

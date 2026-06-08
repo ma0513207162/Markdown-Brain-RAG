@@ -13,6 +13,7 @@ from backend.app.db.database import (
     get_session as db_get_session,
     update_session as db_update_session,
     delete_session as db_delete_session,
+    toggle_pin_session as db_toggle_pin_session,
 )
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,7 @@ async def get_session(session_id: str):
 async def update_session(session_id: str, payload: dict):
     """更新会话
 
-    请求体 (两个字段均可选):
+    请求体 (所有字段可选):
         messages: list[{"role":"user"/"assistant"/"error", "content":"...", "sources":[...]}]
         title:    str (自动截取第一条用户消息作标题)
 
@@ -97,9 +98,23 @@ async def update_session(session_id: str, payload: dict):
     updated = db_update_session(
         session_id=session_id,
         messages=messages if messages is not None else session["messages"],
-        title=title,
+        title=title if title is not None else session["title"],
     )
     return updated
+
+
+# ═══════════════════════════════════════════════════════════
+#  PUT /sessions/{session_id}/pin — 切换固定状态
+# ═══════════════════════════════════════════════════════════
+
+@router.put("/sessions/{session_id}/pin")
+async def toggle_pin_session(session_id: str):
+    """切换会话的固定/取消固定状态"""
+    session = db_toggle_pin_session(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail=f"会话 '{session_id}' 不存在")
+    logger.info(f"会话固定状态已切换: {session_id}, pinned={session['pinned']}")
+    return session
 
 
 # ═══════════════════════════════════════════════════════════

@@ -7,6 +7,7 @@ import {
   createSession as apiCreateSession,
   updateSession as apiUpdateSession,
   deleteSessionApi,
+  togglePinSessionApi,
   type Message as ApiMessage,
   type Session as ApiSession,
   type SessionMeta,
@@ -42,6 +43,7 @@ export interface ChatSession {
   messages: Message[];
   createdAt: string;   // 前端 camelCase
   updatedAt: string;
+  pinned: boolean;
 }
 
 // ════════════════════════════════════════════════════
@@ -55,6 +57,7 @@ function apiToSession(api: ApiSession): ChatSession {
     messages: api.messages as Message[],
     createdAt: api.created_at,
     updatedAt: api.updated_at,
+    pinned: api.pinned,
   };
 }
 
@@ -65,6 +68,7 @@ function metaToSessionMeta(meta: SessionMeta): ChatSession {
     messages: [],
     createdAt: meta.created_at,
     updatedAt: meta.updated_at,
+    pinned: meta.pinned,
   };
 }
 
@@ -134,11 +138,12 @@ export const useChatStore = defineStore("chat", () => {
     },
   });
 
-  // ── 会话列表 (按 updatedAt 倒序) ──
+  // ── 会话列表 (固定的排前面, 再按 updatedAt 倒序) ──
   const sessionList = computed(() =>
-    Object.values(sessions.value).sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    ),
+    Object.values(sessions.value).sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    }),
   );
 
   const isStreaming = ref(false);
@@ -208,6 +213,7 @@ export const useChatStore = defineStore("chat", () => {
         messages: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
+        pinned: false,
       };
       currentSessionId.value = id;
       scrollTrigger.value++;
@@ -259,6 +265,32 @@ export const useChatStore = defineStore("chat", () => {
   }
 
   // ════════════════════════════════════════════════════
+  //  togglePin
+  // ════════════════════════════════════════════════════
+
+  async function togglePin(id: string) {
+    const session = sessions.value[id];
+    if (!session) return;
+
+    // 乐观更新
+    session.pinned = !session.pinned;
+    sessions.value = { ...sessions.value };
+
+    try {
+      const updated = await togglePinSessionApi(id);
+      // 用后端返回的实际状态同步
+      if (sessions.value[id]) {
+        sessions.value[id].pinned = updated.pinned;
+        sessions.value = { ...sessions.value };
+      }
+    } catch {
+      // 失败时回滚
+      session.pinned = !session.pinned;
+      sessions.value = { ...sessions.value };
+    }
+  }
+
+  // ════════════════════════════════════════════════════
   //  持久化当前会话到后端
   // ════════════════════════════════════════════════════
 
@@ -274,6 +306,25 @@ export const useChatStore = defineStore("chat", () => {
       });
     } catch {
       // 静默失败 — 下次会再同步
+    }
+  }
+
+  // ════════════════════════════════════════════════════
+  //  renameSession
+  // ════════════════════════════════════════════════════
+
+  async function renameSession(id: string, newTitle: string) {
+    const session = sessions.value[id];
+    if (!session) return;
+
+    const oldTitle = session.title;
+    session.title = newTitle;
+
+    try {
+      await apiUpdateSession(id, { title: newTitle });
+    } catch {
+      session.title = oldTitle;
+      sessions.value = { ...sessions.value };
     }
   }
 
@@ -397,6 +448,8 @@ export const useChatStore = defineStore("chat", () => {
     createNewSession,
     switchSession,
     deleteSession,
+    togglePin,
+    renameSession,
     clearMessages,
     sendMessageStream,
   };
