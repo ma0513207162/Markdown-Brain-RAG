@@ -7,11 +7,9 @@ from fastapi import APIRouter, HTTPException
 
 from backend.app.db.database import (
     get_all_settings,
-    get_setting,
     set_settings_batch,
 )
 from backend.config import settings as app_settings
-from backend.app.db.database import get_setting
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -23,7 +21,6 @@ def _sync_runtime_settings(payload: dict[str, str]):
         "DEEPSEEK_API_KEY": "DEEPSEEK_API_KEY",
         "DEEPSEEK_BASE_URL": "DEEPSEEK_BASE_URL",
         "CHAT_MODEL": "CHAT_MODEL",
-        "EMBEDDING_MODEL": "EMBEDDING_MODEL",
     }
     for payload_key, attr_name in key_map.items():
         if payload_key in payload:
@@ -58,7 +55,6 @@ async def list_settings():
         "DEEPSEEK_API_KEY": app_settings.DEEPSEEK_API_KEY,
         "DEEPSEEK_BASE_URL": app_settings.DEEPSEEK_BASE_URL,
         "CHAT_MODEL": app_settings.CHAT_MODEL,
-        "EMBEDDING_MODEL": app_settings.EMBEDDING_MODEL,
         "CHUNK_SIZE": str(app_settings.CHUNK_SIZE),
         "CHUNK_OVERLAP": str(app_settings.CHUNK_OVERLAP),
         "TOP_K": str(app_settings.TOP_K),

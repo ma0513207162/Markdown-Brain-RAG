@@ -11,10 +11,10 @@ from backend.app.db import chroma_client
 def retrieve_context(
     query: str,
     top_k: int = settings.TOP_K,
-    api_key: str | None = None,
-    base_url: str | None = None,
 ) -> tuple[list[dict], str]:
     """语义检索主函数
+
+    使用本地 sentence-transformers 模型进行向量化，无需 API Key。
 
     流程:
       1. embed_batch([query]) → 查询向量
@@ -31,15 +31,14 @@ def retrieve_context(
         - context_text: str, 格式化的纯文本, 可直接拼入 LLM prompt
 
     Raises:
-        ValueError:          API Key 未配置或查询为空
-        openai.APIError:     向量化 API 调用失败
+        ValueError:          查询字符串为空
         Exception:           ChromaDB 查询异常 (调用方统一处理)
     """
     if not query.strip():
         raise ValueError("查询字符串不能为空")
 
-    # ── 1. 向量化 ──
-    query_embedding = embed_batch([query], api_key=api_key, base_url=base_url)[0]
+    # ── 1. 向量化 (本地模型，无需 API Key) ──
+    query_embedding = embed_batch([query])[0]
 
     # ── 2. ChromaDB 检索 ──
     raw = chroma_client.search(

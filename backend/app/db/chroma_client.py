@@ -114,3 +114,18 @@ def reset_collection() -> None:
     client = get_client()
     client.delete_collection(settings.COLLECTION_NAME)
     _collection = None
+
+
+def delete_by_source(source: str) -> int:
+    """删除指定源文件的所有向量记录，返回删除数量
+
+    ChromaDB 的 `where` 过滤支持 metadata 字段精确匹配。
+    `source` 字段存储的是相对于 data/markdown/ 的文件名。
+    """
+    collection = get_collection()
+    try:
+        result = collection.delete(where={"source": source})
+        # collection.delete() 返回被删除的 id 列表
+        return len(result) if result else 0
+    except Exception:
+        return 0

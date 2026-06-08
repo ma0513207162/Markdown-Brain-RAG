@@ -1,94 +1,63 @@
 """
-向量化模块 — 调用 DeepSeek Embedding API 将文本转为向量
+向量化模块 — 使用 sentence-transformers 本地模型将文本转为向量
 
-与 OpenAI 客户端完全兼容, 仅替换 base_url 与 model 名称即可。
-支持运行时动态传入 API Key。
+完全本地运行，不需要任何外部 API Key。
+模型首次使用时自动下载（~80MB），之后缓存到本地。
 """
 
-import time
-from openai import OpenAI
-from backend.config import settings
+from sentence_transformers import SentenceTransformer
+
+# ── 模型单例 (全局复用，避免每次调用重新加载) ──
+_model: SentenceTransformer | None = None
+_MODEL_NAME = "BAAI/bge-small-zh-v1.5"      # 384 维中文通用向量模型，适合文本相似度、搜索等任务
 
 
-def _make_client(api_key: str | None = None, base_url: str | None = None) -> OpenAI:
-    """创建 OpenAI 客户端（每次调用新实例，避免全局单例跨请求污染）"""
-    return OpenAI(
-        api_key=api_key or settings.DEEPSEEK_API_KEY,
-        base_url=base_url or settings.DEEPSEEK_BASE_URL,
-    )
+def _get_model() -> SentenceTransformer:
+    """获取 SentenceTransformer 模型实例（单例，懒加载）"""
+    global _model
+    if _model is None:
+        _model = SentenceTransformer(_MODEL_NAME)
+    return _model
 
 
-def embed_text(
-    text: str,
-    model: str | None = None,
-    api_key: str | None = None,
-    base_url: str | None = None,
-) -> list[float]:
+def embed_text(text: str) -> list[float]:
     """将单段文本向量化
 
     Args:
-        text:  输入文本 (建议不超过 8192 tokens)
-        model: Embedding 模型名
-        api_key:  动态 API Key
-        base_url: 动态 Base URL
+        text: 输入文本
 
     Returns:
-        浮点数向量
-
-    Raises:
-        openai.APIError:      API 调用失败
-        openai.RateLimitError:  触发限频 (调用方应捕获并重试)
+        384 维浮点数向量
     """
-    client = _make_client(api_key=api_key, base_url=base_url)
-    resp = client.embeddings.create(
-        model=model or settings.EMBEDDING_MODEL,
-        input=text,
-    )
-    return resp.data[0].embedding
+    model = _get_model()
+    embedding = model.encode(text, show_progress_bar=False)
+    return embedding.tolist()
 
 
 def embed_batch(
     texts: list[str],
-    model: str | None = None,
-    batch_size: int = 20,
-    sleep_sec: float = 0.05,
-    api_key: str | None = None,
-    base_url: str | None = None,
+    batch_size: int = 32,
 ) -> list[list[float]]:
-    """批量向量化 (自动分批 + 小间隔防限频)
+    """批量向量化
 
-    DeepSeek Embedding 支持单次请求传入多个 input,
-    但为了稳定性, 内部按 batch_size 切分, 每批之间 sleep_sec 秒。
+    sentence-transformers 内部自动使用 GPU（如果可用）或 CPU，
+    batch_size 控制每次推理的并行条数。
 
     Args:
         texts:     文本列表
-        model:     Embedding 模型名
-        batch_size:  每批最大条数 (DeepSeek 建议 ≤ 20)
-        sleep_sec:   批间间隔 (秒)
-        api_key:    动态 API Key
-        base_url:   动态 Base URL
+        batch_size: 每批处理条数
 
     Returns:
-        与 texts 等长的向量列表 ``[[v1,...], [v2,...], ...]``
+        与 texts 等长的向量列表，每条为 384 维浮点数列表
     """
-    client = _make_client(api_key=api_key, base_url=base_url)
-    model_name = model or settings.EMBEDDING_MODEL
-    all_embeddings: list[list[float]] = []
+    if not texts:
+        return []
 
-    for i in range(0, len(texts), batch_size):
-        batch = texts[i : i + batch_size]
-
-        resp = client.embeddings.create(
-            model=model_name,
-            input=batch,
-        )
-
-        # OpenAI 返回的 data 顺序与 input 顺序一致
-        batch_embeddings = [item.embedding for item in resp.data]
-        all_embeddings.extend(batch_embeddings)
-
-        # 批间间隔 (防止密集调用触发 429)
-        if i + batch_size < len(texts):
-            time.sleep(sleep_sec)
-
-    return all_embeddings
+    model = _get_model()
+    embeddings = model.encode(
+        texts,
+        batch_size=batch_size,
+        show_progress_bar=False,
+        normalize_embeddings=True,  # L2 归一化，余弦相似度等价于内积
+    )
+    return embeddings.tolist()

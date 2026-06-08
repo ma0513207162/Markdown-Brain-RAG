@@ -14,7 +14,6 @@ const form = ref<Record<string, string>>({
   DEEPSEEK_API_KEY: "",
   DEEPSEEK_BASE_URL: "https://api.deepseek.com",
   CHAT_MODEL: "deepseek-chat",
-  EMBEDDING_MODEL: "deepseek-embedding",
   CHUNK_SIZE: "500",
   CHUNK_OVERLAP: "50",
   TOP_K: "5",
@@ -31,7 +30,6 @@ onMounted(async () => {
     const remote = await fetchSettings();
     form.value.DEEPSEEK_BASE_URL = remote.DEEPSEEK_BASE_URL || form.value.DEEPSEEK_BASE_URL;
     form.value.CHAT_MODEL = remote.CHAT_MODEL || form.value.CHAT_MODEL;
-    form.value.EMBEDDING_MODEL = remote.EMBEDDING_MODEL || form.value.EMBEDDING_MODEL;
     form.value.CHUNK_SIZE = remote.CHUNK_SIZE || form.value.CHUNK_SIZE;
     form.value.CHUNK_OVERLAP = remote.CHUNK_OVERLAP || form.value.CHUNK_OVERLAP;
     form.value.TOP_K = remote.TOP_K || form.value.TOP_K;
@@ -212,45 +210,30 @@ async function handleTest() {
       <section>
         <div class="flex items-center gap-2 mb-4">
           <span class="text-lg">🧠</span>
-          <h2 class="text-base font-semibold text-brandGray-700">模型</h2>
+          <h2 class="text-base font-semibold text-brandGray-700">Chat 模型</h2>
         </div>
 
         <div class="bg-white rounded-xl border border-brandAccent/15 p-5">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-medium text-brandGray-500 mb-1.5">
-                Chat 模型
-              </label>
-              <input
-                v-model="form.CHAT_MODEL"
-                type="text"
-                placeholder="deepseek-chat"
-                class="w-full px-3.5 py-2.5 text-sm bg-brandGray-50/80 border border-brandAccent/15
-                       rounded-xl placeholder-brandGray-300
-                       focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
-                       transition-all"
-              />
-              <p class="text-[11px] text-brandGray-400 mt-1">
-                用于对话生成。如 <code class="text-brandGray-500 bg-brandGray-100 px-1 rounded text-[10px]">deepseek-chat</code>、<code class="text-brandGray-500 bg-brandGray-100 px-1 rounded text-[10px]">gpt-4o-mini</code>
-              </p>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-brandGray-500 mb-1.5">
-                Embedding 模型
-              </label>
-              <input
-                v-model="form.EMBEDDING_MODEL"
-                type="text"
-                placeholder="deepseek-embedding"
-                class="w-full px-3.5 py-2.5 text-sm bg-brandGray-50/80 border border-brandAccent/15
-                       rounded-xl placeholder-brandGray-300
-                       focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
-                       transition-all"
-              />
-              <p class="text-[11px] text-brandGray-400 mt-1">
-                用于语义搜索向量化。需与 Chat 模型来自同一 API 服务商。
-              </p>
-            </div>
+          <div>
+            <label class="block text-xs font-medium text-brandGray-500 mb-1.5">
+              模型名称
+            </label>
+            <input
+              v-model="form.CHAT_MODEL"
+              type="text"
+              placeholder="deepseek-chat"
+              class="w-full px-3.5 py-2.5 text-sm bg-brandGray-50/80 border border-brandAccent/15
+                     rounded-xl placeholder-brandGray-300
+                     focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
+                     transition-all"
+            />
+            <p class="text-[11px] text-brandGray-400 mt-1.5">
+              用于对话生成。如 <code class="text-brandGray-500 bg-brandGray-100 px-1 rounded text-[10px]">deepseek-chat</code>、<code class="text-brandGray-500 bg-brandGray-100 px-1 rounded text-[10px]">gpt-4o-mini</code>
+            </p>
+            <p class="text-[11px] text-brandGray-500 mt-2 bg-brandGray-50 rounded-lg px-3 py-2 border border-brandAccent/10">
+              📍 向量化（Embedding）使用本地 <code class="text-brandGray-600 bg-brandGray-100 px-1 rounded text-[10px]">all-MiniLM-L6-v2</code> 模型，
+              完全本地运行，无需 API Key，零费用。
+            </p>
           </div>
         </div>
       </section>

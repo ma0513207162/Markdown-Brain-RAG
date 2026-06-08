@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, nextTick, onMounted, watch } from "vue";
+import { ref, nextTick, watch } from "vue";
 import Landing from "./views/Landing.vue";
 import Home from "./views/Home.vue";
 import SettingsPage from "./views/SettingsPage.vue";

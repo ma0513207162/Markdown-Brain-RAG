@@ -19,7 +19,6 @@ class Settings:
     DEEPSEEK_BASE_URL: str = os.getenv(
         "DEEPSEEK_BASE_URL", "https://api.deepseek.com"
     )
-    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "deepseek-embedding")
     CHAT_MODEL: str = os.getenv("CHAT_MODEL", "deepseek-chat")
 
     # ── ChromaDB ──

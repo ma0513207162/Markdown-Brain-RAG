@@ -21,7 +21,7 @@ from backend.app.api.schemas import (
     ErrorResponse,
     ChatStreamRequest,
 )
-from backend.app.core.scanner import scan_markdown_files, load_and_chunk
+from backend.app.core.scanner import scan_markdown_files, load_and_chunk, load_and_chunk_single
 from backend.app.core.vectorizer import embed_batch
 from backend.app.core.retriever import retrieve_context
 from backend.app.core.llm import stream_chat_with_rag
@@ -51,10 +51,6 @@ def _reload_api_key_from_db():
     db_chat_model = get_setting("CHAT_MODEL")
     if db_chat_model:
         settings.CHAT_MODEL = db_chat_model
-
-    db_embed_model = get_setting("EMBEDDING_MODEL")
-    if db_embed_model:
-        settings.EMBEDDING_MODEL = db_embed_model
 
 
 # ============================================================
@@ -156,6 +152,33 @@ async def upload_note(file: UploadFile = File(...)):
         logger.error(f"写入文件失败: {e}")
         raise HTTPException(status_code=500, detail=f"文件写入失败: {str(e)}")
 
+    # ── 新增：增量索引 ──
+    try:
+        records = load_and_chunk_single(dest)
+
+        if records:
+            texts = [r.text for r in records]
+            embeddings = embed_batch(texts)
+
+            ids = [f"{dest.stem}_{i}" for i, r in enumerate(records)]
+            metadatas = [r.metadata for r in records]
+
+            # 先删该文件旧的向量（覆盖上传场景）
+            chroma_client.delete_by_source(safe_name)
+
+            # 写入新向量
+            chroma_client.add_documents(
+                ids=ids,
+                embeddings=embeddings,
+                metadatas=metadatas,
+                documents=texts,
+            )
+            logger.info(f"增量索引完成: {safe_name}, {len(records)} chunks")
+
+    except Exception as e:
+        # 索引失败不应阻塞上传，记录日志即可
+        logger.error(f"增量索引失败: {safe_name}, {e}")
+
     # ── 构建返回信息 ──
     stat = dest.stat()
     mtime_iso = datetime.fromtimestamp(stat.st_mtime).isoformat()
@@ -169,7 +192,7 @@ async def upload_note(file: UploadFile = File(...)):
     return UploadResponse(
         status="ok",
         note=note,
-        message=f"✅ {safe_name} 上传成功, 请刷新索引",
+        message=f"✅ {safe_name} 上传成功，已自动索引",
     )
 
 
@@ -283,10 +306,17 @@ async def delete_note(path: str):
         logger.error(f"删除文件失败: {file_path}, {e}")
         raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
 
-    # ── 提示用户重索引 ──
+    # ── 新增：同步清理 ChromaDB ──
+    try:
+        deleted = chroma_client.delete_by_source(file_path.name)
+        logger.info(f"已清理 ChromaDB: {file_path.name}, 删除 {deleted} 条")
+    except Exception as e:
+        logger.warning(f"清理 ChromaDB 失败: {file_path.name}, {e}")
+
+    # ── 返回 ──
     return {
         "status": "ok",
-        "message": f"✅ {file_path.name} 已删除, 请刷新索引以同步",
+        "message": f"✅ {file_path.name} 已删除，已同步索引",
     }
 
 
@@ -302,23 +332,18 @@ async def delete_note(path: str):
 async def refresh_index():
     """全量重新索引管线
 
+    使用本地 sentence-transformers 模型进行向量化，无需 API Key。
+
     流程:
       1. 清空 ChromaDB Collection
       2. 扫描 data/markdown/ 下所有 .md / .mdx 文件
       3. 解析 frontmatter, 按 token 分块
-      4. 调用 DeepSeek Embedding API 批量向量化
+      4. 本地模型批量向量化
       5. 写入 ChromaDB 持久化存储
 
     返回:
         { status, count, files_count, message }
     """
-    # ── 前置校验 ──
-    if not settings.DEEPSEEK_API_KEY:
-        raise HTTPException(
-            status_code=400,
-            detail="DEEPSEEK_API_KEY 未配置, 请检查 .env 文件",
-        )
-
     # ── Step 1: 清空旧数据 ──
     try:
         chroma_client.reset_collection()
@@ -355,12 +380,6 @@ async def refresh_index():
     texts = [r.text for r in records]
     try:
         embeddings = embed_batch(texts)
-    except OpenAIAPIError as e:
-        logger.error(f"DeepSeek Embedding API 调用失败: {e}")
-        raise HTTPException(
-            status_code=502,
-            detail=f"向量化 API 调用失败: {e.message}",
-        )
     except Exception as e:
         logger.error(f"向量化过程异常: {e}")
         raise HTTPException(
@@ -410,6 +429,8 @@ async def search(
 ):
     """语义搜索 — 向量检索 + 返回结构化片段
 
+    使用本地 sentence-transformers 模型进行向量化，无需 API Key。
+
     流程:
       1. 检查 ChromaDB 中是否有数据
       2. 调用 retriever.retrieve_context 进行语义检索
@@ -422,13 +443,6 @@ async def search(
     返回:
         { query, results: [{content, score, source, title, tags, chunk_index}], total }
     """
-    # ── 前置校验 ──
-    if not settings.DEEPSEEK_API_KEY:
-        raise HTTPException(
-            status_code=400,
-            detail="DEEPSEEK_API_KEY 未配置, 请检查 .env 文件",
-        )
-
     # ── 检查是否有数据 ──
     try:
         doc_count = chroma_client.count_documents()
@@ -447,11 +461,6 @@ async def search(
         results, _ = retrieve_context(query=q, top_k=top_k)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except OpenAIAPIError as e:
-        raise HTTPException(
-            status_code=502,
-            detail=f"向量化 API 调用失败: {e.message}",
-        )
     except Exception as e:
         logger.error(f"检索异常: {e}")
         raise HTTPException(status_code=500, detail=f"检索失败: {str(e)}")

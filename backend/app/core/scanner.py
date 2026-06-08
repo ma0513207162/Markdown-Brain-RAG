@@ -193,3 +193,53 @@ def load_and_chunk(
             ))
 
     return records
+
+
+def load_and_chunk_single(
+    file_path: Path,
+    chunk_size: int | None = None,
+    overlap: int | None = None,
+) -> list[ChunkRecord]:
+    """只处理单个文件的扫描 → 分块管线
+
+    复用已有的 parse_frontmatter() 和 chunk_text()。
+    """
+    chunk_size = chunk_size or settings.CHUNK_SIZE
+    overlap = overlap or settings.CHUNK_OVERLAP
+
+    if not file_path.exists() or not file_path.is_file():
+        return []
+
+    raw = file_path.read_text(encoding="utf-8")
+    if not raw.strip():
+        return []
+
+    meta, body = parse_frontmatter(raw)
+
+    title = meta.get("title", file_path.stem)
+    raw_tags = meta.get("tags", [])
+    if isinstance(raw_tags, list):
+        tags_str = ", ".join(str(t) for t in raw_tags)
+    else:
+        tags_str = str(raw_tags)
+
+    source = file_path.name
+
+    chunks = chunk_text(body, chunk_size, overlap)
+    records: list[ChunkRecord] = []
+
+    for idx, chunk in enumerate(chunks):
+        metadata = {
+            "source": source,
+            "title": title,
+            "tags": tags_str,
+            "chunk_index": idx,
+            "char_count": len(chunk),
+        }
+        records.append(ChunkRecord(
+            file_path=file_path,
+            metadata=metadata,
+            text=chunk,
+        ))
+
+    return records
