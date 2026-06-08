@@ -141,8 +141,11 @@ def delete_by_source(source: str) -> int:
     """
     collection = get_collection()
     try:
-        result = collection.delete(where={"source": source})
-        # collection.delete() 返回被删除的 id 列表
-        return len(result) if result else 0
+        # 先查询匹配的数量（用于返回）
+        matched = collection.get(where={"source": source}, include=["metadatas"])
+        count = len(matched.get("ids", []))
+        # 执行删除（ChromaDB 0.5.x delete() 返回 None）
+        collection.delete(where={"source": source})
+        return count
     except Exception:
         return 0

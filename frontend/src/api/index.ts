@@ -23,6 +23,40 @@ export interface NoteContent {
   last_modified: string;
 }
 
+/** 笔记详情 (含 frontmatter、标签、统计) */
+export interface NoteDetail {
+  path: string;
+  title: string;
+  content: string;
+  size_bytes: number;
+  last_modified: string;
+  indexed: boolean;
+  frontmatter: Record<string, unknown>;
+  tags: string[];
+  char_count: number;
+  line_count: number;
+  chunk_count: number;
+}
+
+/** 笔记库统计 */
+export interface NotesStats {
+  total_count: number;
+  total_size_bytes: number;
+  indexed_count: number;
+  unindexed_count: number;
+  total_chunks: number;
+  tags_cloud: { tag: string; count: number }[];
+}
+
+/** 批量操作响应 */
+export interface BatchResponse {
+  status: string;
+  total: number;
+  success: number;
+  failed: number;
+  details: { path: string; status: string; message: string }[];
+}
+
 export interface IndexResponse {
   status: string;
   count: number;
@@ -184,6 +218,40 @@ export async function updateSession(
 /** 删除会话 */
 export async function deleteSessionApi(id: string): Promise<{ status: string; message: string }> {
   const { data } = await api.delete(`/sessions/${encodeURIComponent(id)}`);
+  return data;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  笔记库管理 (批量操作)
+// ═══════════════════════════════════════════════════════════
+
+/** 获取笔记详情 (含 frontmatter 元数据、标签、统计) */
+export async function fetchNoteDetail(path: string): Promise<NoteDetail> {
+  const { data } = await api.get<NoteDetail>(`/notes/detail/${encodeURIComponent(path)}`);
+  return data;
+}
+
+/** 批量索引笔记 */
+export async function batchIndexNotes(paths: string[]): Promise<BatchResponse> {
+  const { data } = await api.post<BatchResponse>("/notes/batch/index", { paths });
+  return data;
+}
+
+/** 批量删除笔记 */
+export async function batchDeleteNotes(paths: string[]): Promise<BatchResponse> {
+  const { data } = await api.post<BatchResponse>("/notes/batch/delete", { paths });
+  return data;
+}
+
+/** 获取笔记库统计 */
+export async function fetchNotesStats(): Promise<NotesStats> {
+  const { data } = await api.get<NotesStats>("/notes/stats");
+  return data;
+}
+
+/** 批量导出笔记 (ZIP) */
+export async function exportNotes(paths: string[]): Promise<Blob> {
+  const { data } = await api.post("/notes/export", { paths }, { responseType: "blob" });
   return data;
 }
 

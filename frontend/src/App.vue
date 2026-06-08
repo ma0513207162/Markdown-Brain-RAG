@@ -4,14 +4,15 @@ import Landing from "./views/Landing.vue";
 import Home from "./views/Home.vue";
 import SettingsPage from "./views/SettingsPage.vue";
 import NotesPage from "./views/NotesPage.vue";
+import NotesManagerPage from "./views/NotesManagerPage.vue";
 
-type ViewName = "landing" | "home" | "settings" | "notes";
+type ViewName = "landing" | "home" | "settings" | "notes" | "notes-manager";
 
 const STORAGE_KEY = "markdown-brain-current-view";
 
 function loadSavedView(): ViewName {
   const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved && ["landing", "home", "settings", "notes"].includes(saved)) {
+  if (saved && ["landing", "home", "settings", "notes", "notes-manager"].includes(saved)) {
     return saved as ViewName;
   }
   return "home";
@@ -39,6 +40,12 @@ function goToHome() {
 function goToNotes() {
   currentView.value = "notes";
 }
+
+function goToNotesManager() {
+  currentView.value = "notes-manager";
+}
+
+
 </script>
 
 <template>
@@ -48,8 +55,11 @@ function goToNotes() {
   <!-- ═══ 设置页 ═══ -->
   <SettingsPage v-else-if="currentView === 'settings'" @back="goToHome" />
 
-  <!-- ═══ 笔记管理页 ═══ -->
-  <NotesPage v-else-if="currentView === 'notes'" @back="goToHome" />
+  <!-- ═══ 笔记管理页 (侧栏模式) ═══ -->
+  <NotesPage v-else-if="currentView === 'notes'" @back="goToHome" @go-to-notes-manager="goToNotesManager" />
+
+  <!-- ═══ 笔记库 (独立网格页面) ═══ -->
+  <NotesManagerPage v-else-if="currentView === 'notes-manager'" @back="goToHome" />
 
   <!-- ═══ 主工作区 ═══ -->
   <div v-else class="min-h-screen text-brandGray-700 flex flex-col">
@@ -85,6 +95,7 @@ function goToNotes() {
           </svg>
           笔记
         </button>
+
 
         <button
           @click="goToSettings"

@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from backend.config import settings
 from backend.app.api.schemas import (
     NoteInfo,
+    NoteDetail,
     NoteContentResponse,
     UploadResponse,
     ChunkResult,
@@ -19,6 +20,12 @@ from backend.app.api.schemas import (
     SearchResponse,
     ErrorResponse,
     ChatStreamRequest,
+    BatchIndexRequest,
+    BatchIndexResponse,
+    BatchDeleteRequest,
+    BatchDeleteResponse,
+    NotesStats,
+    ExportRequest,
 )
 from backend.app.core.scanner import scan_markdown_files, load_and_chunk, load_and_chunk_single
 from backend.app.core.vectorizer import embed_batch
@@ -202,6 +209,316 @@ async def upload_note(file: UploadFile = File(...)):
         status="ok",
         note=note,
         message=f"✅ {safe_name} 上传成功，已自动索引",
+    )
+
+
+# ============================================================
+#  GET /notes/stats — 笔记统计 (必须在 /notes/{path} 之前)
+# ============================================================
+
+@router.get("/notes/stats", response_model=NotesStats)
+async def get_notes_stats():
+    """获取笔记库统计信息: 总数、总大小、已索引/未索引数、标签云"""
+    files = scan_markdown_files(settings.MARKDOWN_DIR)
+    indexed_sources = chroma_client.get_indexed_sources()
+
+    total_count = len(files)
+    total_size = 0
+    indexed_count = 0
+    unindexed_count = 0
+    tag_counter: dict[str, int] = {}
+
+    for fp in files:
+        try:
+            stat = fp.stat()
+            total_size += stat.st_size
+        except Exception:
+            pass
+
+        is_idx = fp.name in indexed_sources
+        if is_idx:
+            indexed_count += 1
+        else:
+            unindexed_count += 1
+
+        # 提取 tags
+        try:
+            raw = fp.read_text(encoding="utf-8", errors="replace")
+            if raw.startswith("---"):
+                end = raw.find("---", 3)
+                if end != -1:
+                    import yaml
+                    meta = yaml.safe_load(raw[3:end]) or {}
+                    if isinstance(meta, dict):
+                        raw_tags = meta.get("tags", [])
+                        if isinstance(raw_tags, list):
+                            for t in raw_tags:
+                                t = str(t).strip()
+                                if t:
+                                    tag_counter[t] = tag_counter.get(t, 0) + 1
+                        elif raw_tags:
+                            tag_counter[str(raw_tags).strip()] = tag_counter.get(str(raw_tags).strip(), 0) + 1
+        except Exception:
+            pass
+
+    tags_cloud = sorted(
+        [{"tag": k, "count": v} for k, v in tag_counter.items()],
+        key=lambda x: -x["count"],
+    )
+
+    total_chunks = chroma_client.count_documents() if indexed_count > 0 else 0
+
+    return NotesStats(
+        total_count=total_count,
+        total_size_bytes=total_size,
+        indexed_count=indexed_count,
+        unindexed_count=unindexed_count,
+        total_chunks=total_chunks,
+        tags_cloud=tags_cloud,
+    )
+
+
+# ============================================================
+#  GET /notes/detail/{path} — 单篇笔记详情 (含 frontmatter)
+# ============================================================
+
+@router.get(
+    "/notes/detail/{path:path}",
+    response_model=NoteDetail,
+    responses={404: {"model": ErrorResponse}},
+)
+async def get_note_detail(path: str):
+    """获取单篇笔记的完整详情，含 frontmatter 元数据、标签、正文统计"""
+    if ".." in path.split("/") or path.startswith("/"):
+        raise HTTPException(status_code=400, detail="非法的路径")
+
+    file_path = Path(settings.MARKDOWN_DIR) / path
+    if not file_path.exists():
+        for ext in settings.SUPPORTED_EXTENSIONS:
+            candidate = file_path.with_suffix(ext)
+            if candidate.exists():
+                file_path = candidate
+                break
+        else:
+            raise HTTPException(status_code=404, detail=f"笔记 '{path}' 未找到")
+
+    if not file_path.is_file():
+        raise HTTPException(status_code=400, detail="路径不是文件")
+
+    try:
+        raw = file_path.read_text(encoding="utf-8", errors="replace")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"读取文件失败: {str(e)}")
+
+    # ── 解析 frontmatter ──
+    frontmatter_dict = {}
+    body = raw
+    title = file_path.stem
+    tags: list[str] = []
+
+    if raw.startswith("---"):
+        end = raw.find("---", 3)
+        if end != -1:
+            import yaml
+            try:
+                frontmatter_dict = yaml.safe_load(raw[3:end]) or {}
+                if not isinstance(frontmatter_dict, dict):
+                    frontmatter_dict = {}
+            except Exception:
+                frontmatter_dict = {}
+            body = raw[end + 3:].strip()
+            title = frontmatter_dict.get("title", file_path.stem)
+            raw_tags = frontmatter_dict.get("tags", [])
+            if isinstance(raw_tags, list):
+                tags = [str(t) for t in raw_tags]
+            elif raw_tags:
+                tags = [str(raw_tags)]
+
+    # ── 判断是否已索引 ──
+    indexed_sources = chroma_client.get_indexed_sources()
+    is_indexed = file_path.name in indexed_sources
+
+    # ── 获取该笔记的 chunk 数量 ──
+    chunk_count = 0
+    if is_indexed:
+        try:
+            matched = chroma_client.get_collection().get(
+                where={"source": file_path.name},
+                include=["metadatas"],
+            )
+            chunk_count = len(matched.get("ids", []))
+        except Exception:
+            pass
+
+    stat = file_path.stat()
+    mtime_iso = datetime.fromtimestamp(stat.st_mtime).isoformat()
+
+    return NoteDetail(
+        path=str(file_path.relative_to(Path(settings.MARKDOWN_DIR))),
+        title=title,
+        content=body,
+        size_bytes=stat.st_size,
+        last_modified=mtime_iso,
+        indexed=is_indexed,
+        frontmatter=frontmatter_dict,
+        tags=tags,
+        char_count=len(body),
+        line_count=len(body.splitlines()),
+        chunk_count=chunk_count,
+    )
+
+
+# ============================================================
+#  POST /notes/batch/index — 批量索引
+# ============================================================
+
+@router.post(
+    "/notes/batch/index",
+    response_model=BatchIndexResponse,
+)
+async def batch_index_notes(request: BatchIndexRequest):
+    """批量索引指定笔记"""
+    details: list[dict] = []
+    success = 0
+    failed = 0
+
+    for path in request.paths:
+        try:
+            file_path = Path(settings.MARKDOWN_DIR) / path
+            if not file_path.exists():
+                for ext in settings.SUPPORTED_EXTENSIONS:
+                    candidate = file_path.with_suffix(ext)
+                    if candidate.exists():
+                        file_path = candidate
+                        break
+                else:
+                    details.append({"path": path, "status": "error", "message": "文件未找到"})
+                    failed += 1
+                    continue
+
+            source_name = file_path.name
+            records = load_and_chunk_single(file_path)
+
+            if not records:
+                details.append({"path": path, "status": "skipped", "message": "内容为空"})
+                success += 1
+                continue
+
+            texts = [r.text for r in records]
+            embeddings = embed_batch(texts)
+
+            ids = [f"{file_path.stem}_{i}" for i, r in enumerate(records)]
+            metadatas = [r.metadata for r in records]
+
+            chroma_client.delete_by_source(source_name)
+            chroma_client.add_documents(
+                ids=ids, embeddings=embeddings, metadatas=metadatas, documents=texts,
+            )
+            details.append({"path": path, "status": "ok", "message": f"成功索引 {len(records)} 个片段"})
+            success += 1
+            logger.info(f"批量索引完成: {source_name}, {len(records)} chunks")
+
+        except Exception as e:
+            details.append({"path": path, "status": "error", "message": str(e)})
+            failed += 1
+            logger.error(f"批量索引失败: {path}, {e}")
+
+    return BatchIndexResponse(
+        status="ok",
+        total=len(request.paths),
+        success=success,
+        failed=failed,
+        details=details,
+    )
+
+
+# ============================================================
+#  POST /notes/batch/delete — 批量删除
+# ============================================================
+
+@router.post(
+    "/notes/batch/delete",
+    response_model=BatchDeleteResponse,
+)
+async def batch_delete_notes(request: BatchDeleteRequest):
+    """批量删除指定笔记 (文件 + 向量)"""
+    details: list[dict] = []
+    success = 0
+    failed = 0
+
+    for path in request.paths:
+        try:
+            file_path = Path(settings.MARKDOWN_DIR) / path
+            if not file_path.exists():
+                for ext in settings.SUPPORTED_EXTENSIONS:
+                    candidate = file_path.with_suffix(ext)
+                    if candidate.exists():
+                        file_path = candidate
+                        break
+                else:
+                    details.append({"path": path, "status": "error", "message": "文件未找到"})
+                    failed += 1
+                    continue
+
+            source_name = file_path.name
+
+            try:
+                chroma_client.delete_by_source(source_name)
+            except Exception as e:
+                logger.warning(f"清理 ChromaDB 失败: {source_name}, {e}")
+
+            file_path.unlink()
+            details.append({"path": path, "status": "ok", "message": "已删除"})
+            success += 1
+            logger.info(f"批量删除完成: {source_name}")
+
+        except Exception as e:
+            details.append({"path": path, "status": "error", "message": str(e)})
+            failed += 1
+            logger.error(f"批量删除失败: {path}, {e}")
+
+    return BatchDeleteResponse(
+        status="ok",
+        total=len(request.paths),
+        success=success,
+        failed=failed,
+        details=details,
+    )
+
+
+# ============================================================
+#  POST /notes/export — 批量导出笔记 (ZIP)
+# ============================================================
+
+@router.post("/notes/export")
+async def export_notes(request: ExportRequest):
+    """将选中的笔记打包为 ZIP 文件下载"""
+    import io
+    import zipfile
+
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in request.paths:
+            file_path = Path(settings.MARKDOWN_DIR) / path
+            if not file_path.exists():
+                for ext in settings.SUPPORTED_EXTENSIONS:
+                    candidate = file_path.with_suffix(ext)
+                    if candidate.exists():
+                        file_path = candidate
+                        break
+                else:
+                    continue
+            try:
+                data = file_path.read_bytes()
+                zf.writestr(file_path.name, data)
+            except Exception as e:
+                logger.warning(f"导出失败: {path}, {e}")
+
+    zip_buffer.seek(0)
+    return StreamingResponse(
+        iter([zip_buffer.getvalue()]),
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename=notes-export-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"},
     )
 
 

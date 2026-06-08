@@ -31,6 +31,66 @@ class NoteInfo(BaseModel):
     indexed: bool = Field(False, description="是否已被向量化存入 ChromaDB")
 
 
+# ── 笔记详情 (含 frontmatter 元数据) ──
+
+class NoteDetail(BaseModel):
+    """单篇笔记的完整详情 (批量管理页面使用)"""
+    path: str = Field(..., description="相对路径")
+    title: str = Field(default="", description="笔记标题")
+    content: str = Field(default="", description="笔记全文 Markdown 原始内容")
+    size_bytes: int = Field(0, description="文件大小")
+    last_modified: str = Field("", description="最后修改时间")
+    indexed: bool = Field(False, description="是否已索引")
+    frontmatter: dict = Field(default_factory=dict, description="YAML frontmatter 中的所有字段")
+    tags: list[str] = Field(default_factory=list, description="标签列表")
+    char_count: int = Field(0, description="正文字符数")
+    line_count: int = Field(0, description="正文行数")
+    chunk_count: int = Field(0, description="索引分块数量")
+
+
+# ── 批量操作请求 ──
+
+class BatchIndexRequest(BaseModel):
+    paths: list[str] = Field(..., description="需要索引的笔记路径列表")
+
+
+class BatchDeleteRequest(BaseModel):
+    paths: list[str] = Field(..., description="需要删除的笔记路径列表")
+
+
+class BatchIndexResponse(BaseModel):
+    status: str = Field("ok", description="状态")
+    total: int = Field(0, description="总处理数")
+    success: int = Field(0, description="成功数")
+    failed: int = Field(0, description="失败数")
+    details: list[dict] = Field(default_factory=list, description="每项的处理详情")
+
+
+class BatchDeleteResponse(BaseModel):
+    status: str = Field("ok", description="状态")
+    total: int = Field(0, description="总处理数")
+    success: int = Field(0, description="成功数")
+    failed: int = Field(0, description="失败数")
+    details: list[dict] = Field(default_factory=list, description="每项的处理详情")
+
+
+# ── 笔记统计 ──
+
+class NotesStats(BaseModel):
+    total_count: int = Field(0, description="笔记总数")
+    total_size_bytes: int = Field(0, description="总大小 (字节)")
+    indexed_count: int = Field(0, description="已索引数")
+    unindexed_count: int = Field(0, description="未索引数")
+    total_chunks: int = Field(0, description="总索引分块数")
+    tags_cloud: list[dict] = Field(default_factory=list, description="标签云 [{tag, count}]")
+
+
+# ── 笔记导出 ──
+
+class ExportRequest(BaseModel):
+    paths: list[str] = Field(..., description="需要导出的笔记路径列表")
+
+
 # ── 索引接口 ──
 
 class IndexResponse(BaseModel):

@@ -12,11 +12,7 @@ import {
   type NoteInfo,
 } from "../api";
 
-const emit = defineEmits<{ back: [] }>();
-
-// ═══════════════════════════════════════════════════════════
-//  笔记列表
-// ═══════════════════════════════════════════════════════════
+const emit = defineEmits<{ back: []; goToNotesManager: [] }>();
 
 const sidebarCollapsed = ref(false);
 function toggleSidebar() {
@@ -28,7 +24,6 @@ const loadingNotes = ref(false);
 const indexMessage = ref("");
 const searchQuery = ref("");
 
-/** 按 last_modified 倒序排列 */
 const sortedNotes = computed(() =>
   [...notes.value].sort(
     (a, b) => new Date(b.last_modified).getTime() - new Date(a.last_modified).getTime(),
@@ -39,7 +34,6 @@ async function loadNotes() {
   loadingNotes.value = true;
   try {
     if (searchQuery.value) {
-      // 有搜索关键词时，用后端搜索过滤
       const filtered = await fetchNotes(searchQuery.value);
       notes.value = filtered;
     } else {
@@ -53,7 +47,6 @@ async function loadNotes() {
   }
 }
 
-/** 搜索结果回调：直接用搜索结果替换笔记列表 */
 function handleSearchResults(results: NoteInfo[], query: string) {
   notes.value = results;
   searchQuery.value = query;
@@ -65,18 +58,12 @@ function handleRefreshDone(message: string) {
   setTimeout(() => { indexMessage.value = ""; }, 3000);
 }
 
-/** 静默刷新索引（不显示消息，仅后台同步） */
 async function silentRefreshIndex() {
   try {
     await triggerIndex();
   } catch {
-    // 静默忽略 — 用户可手动点刷新按钮
   }
 }
-
-// ═══════════════════════════════════════════════════════════
-//  文件上传
-// ═══════════════════════════════════════════════════════════
 
 const fileInput = ref<HTMLInputElement | null>(null);
 const uploading = ref(false);
@@ -86,7 +73,6 @@ function triggerUpload() {
   fileInput.value?.click();
 }
 
-/** 核验文件类型 & 大小，返回可上传的文件列表 */
 function validateFiles(files: File[]): { valid: File[]; errors: string[] } {
   const validExts = [".md", ".mdx"];
   const valid: File[] = [];
@@ -95,11 +81,11 @@ function validateFiles(files: File[]): { valid: File[]; errors: string[] } {
   for (const file of files) {
     const ext = "." + file.name.split(".").pop()?.toLowerCase();
     if (!validExts.includes(ext)) {
-      errors.push(`「${file.name}」不支持 ${ext} 格式`);
+      errors.push("\u300c" + file.name + "\u300d\u4e0d\u652f\u6301 " + ext + " \u683c\u5f0f");
       continue;
     }
     if (file.size === 0) {
-      errors.push(`「${file.name}」文件为空`);
+      errors.push("\u300c" + file.name + "\u300d\u6587\u4ef6\u4e3a\u7a7a");
       continue;
     }
     valid.push(file);
@@ -108,7 +94,6 @@ function validateFiles(files: File[]): { valid: File[]; errors: string[] } {
   return { valid, errors };
 }
 
-/** 上传一组文件，返回成功数和错误列表 */
 async function uploadFiles(files: File[]): Promise<{ success: number; errors: string[] }> {
   const { valid, errors } = validateFiles(files);
 
@@ -120,13 +105,13 @@ async function uploadFiles(files: File[]): Promise<{ success: number; errors: st
 
   for (let i = 0; i < valid.length; i++) {
     const file = valid[i];
-    uploadMsg.value = `⬆️ 上传中 (${i + 1}/${valid.length}) ${file.name}…`;
+    uploadMsg.value = "\u2b06\ufe0f \u4e0a\u4f20\u4e2d (" + (i + 1) + "/" + valid.length + ") " + file.name + "\u2026";
     try {
       await uploadNote(file);
       successCount++;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      errors.push(`「${file.name}」${msg}`);
+      errors.push("\u300c" + file.name + "\u300d" + msg);
     }
   }
 
@@ -135,8 +120,8 @@ async function uploadFiles(files: File[]): Promise<{ success: number; errors: st
 
 function showUploadResult(success: number, errors: string[]) {
   const parts: string[] = [];
-  if (success > 0) parts.push(`✅ ${success} 个文件上传成功`);
-  if (errors.length > 0) parts.push(`❌ ${errors.length} 个失败: ${errors.join("；")}`);
+  if (success > 0) parts.push("\u2705 " + success + " \u4e2a\u6587\u4ef6\u4e0a\u4f20\u6210\u529f");
+  if (errors.length > 0) parts.push("\u274c " + errors.length + " \u4e2a\u5931\u8d25: " + errors.join("\uff1b"));
   uploadMsg.value = parts.join("\n");
   setTimeout(() => { uploadMsg.value = ""; }, 4000);
 }
@@ -152,19 +137,15 @@ async function handleFileSelected(event: Event) {
 
   if (success > 0) {
     await loadNotes();
-    await silentRefreshIndex(); // 自动刷新索引
+    await silentRefreshIndex();
   }
 
   uploading.value = false;
   input.value = "";
 }
 
-// ═══════════════════════════════════════════════════════════
-//  拖拽上传
-// ═══════════════════════════════════════════════════════════
-
 const isDragging = ref(false);
-let dragCounter = 0; // 防嵌套触发闪烁
+let dragCounter = 0;
 
 function onDragEnter(e: DragEvent) {
   e.preventDefault();
@@ -206,10 +187,6 @@ async function onDrop(e: DragEvent) {
   uploading.value = false;
 }
 
-// ═══════════════════════════════════════════════════════════
-//  笔记阅读 (搜索联动)
-// ═══════════════════════════════════════════════════════════
-
 const selectedNote = ref<NoteInfo | null>(null);
 
 function openReader(note: NoteInfo) {
@@ -220,19 +197,13 @@ function closeReader() {
   selectedNote.value = null;
 }
 
-/** 搜索点击结果后：打开对应笔记阅读器 */
 function handleSearchSelect(result: NoteInfo) {
   openReader(result);
 }
 
-// ═══════════════════════════════════════════════════════════
-//  删除笔记
-// ═══════════════════════════════════════════════════════════
-
 const deletingPath = ref<string | null>(null);
 const indexingPath = ref<string | null>(null);
 
-// ── 删除确认弹窗 ──
 const confirmDelete = ref<{ visible: boolean; note: NoteInfo | null }>({
   visible: false,
   note: null,
@@ -254,10 +225,9 @@ async function confirmDeleteNote() {
       closeReader();
     }
     await loadNotes();
-    await silentRefreshIndex(); // 自动刷新索引
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    alert(`删除失败: ${msg}`);
+    alert("\u5220\u9664\u5931\u8d25: " + msg);
   } finally {
     deletingPath.value = null;
   }
@@ -267,41 +237,33 @@ function cancelDeleteNote() {
   confirmDelete.value = { visible: false, note: null };
 }
 
-// ═══════════════════════════════════════════════════════════
-//  单篇索引
-// ═══════════════════════════════════════════════════════════
-
 async function handleIndexNote(note: NoteInfo) {
   indexingPath.value = note.path;
   try {
     const res = await indexNote(note.path);
     indexMessage.value = res.message;
-    await loadNotes(); // 刷新状态，灰点变绿点
+    await loadNotes();
     setTimeout(() => { indexMessage.value = ""; }, 3000);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    indexMessage.value = `❌ 索引失败: ${msg}`;
+    indexMessage.value = "\u274c \u7d22\u5f15\u5931\u8d25: " + msg;
     setTimeout(() => { indexMessage.value = ""; }, 3000);
   } finally {
     indexingPath.value = null;
   }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  格式化
-// ═══════════════════════════════════════════════════════════
-
 function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
 function formatTime(iso: string): string {
   try {
     const d = new Date(iso);
     const pad = (n: number) => String(n).padStart(2, "0");
-    return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   } catch {
     return "";
   }
@@ -311,10 +273,8 @@ onMounted(async () => {
   await loadNotes();
 });
 </script>
-
 <template>
   <div class="h-screen bg-brandBg text-brandGray-700 flex flex-col overflow-hidden">
-    <!-- ═══ 顶部导航 ═══ -->
     <header
       class="sticky top-0 z-10 bg-brandBg/80 backdrop-blur-lg border-b border-brandAccent/15
              px-6 py-3 flex items-center justify-between select-none shrink-0"
@@ -344,7 +304,6 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- 状态消息 -->
       <div class="flex items-center gap-2">
         <div
           v-if="indexMessage || uploadMsg"
@@ -355,9 +314,7 @@ onMounted(async () => {
       </div>
     </header>
 
-    <!-- ═══ 主体：左列表 + 右阅读器 ═══ -->
     <main class="flex-1 flex min-h-0 overflow-hidden">
-      <!-- ── 左侧笔记列表面板 — 可折叠 (w-80 ↔ w-14) ── -->
       <aside
         :class="sidebarCollapsed ? 'w-14' : 'w-80'"
         class="relative shrink-0 border-r border-brandAccent/15 bg-brandBg/60
@@ -368,7 +325,6 @@ onMounted(async () => {
         @dragover="onDragOver"
         @drop="onDrop"
       >
-        <!-- 拖拽高亮遮罩 -->
         <div
           v-if="isDragging"
           class="absolute inset-0 z-20 flex items-center justify-center
@@ -383,14 +339,11 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- ═══ 内容区 ═══ -->
         <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <!-- ── 折叠状态：仅图标 ── -->
           <div
             v-if="sidebarCollapsed"
             class="flex flex-col items-center min-h-0 flex-1 pt-4 px-1 overflow-hidden"
           >
-            <!-- 上传按钮（图标） -->
             <button
               @click="triggerUpload"
               :disabled="uploading"
@@ -403,7 +356,6 @@ onMounted(async () => {
               </svg>
             </button>
 
-            <!-- 笔记图标列表（可滚动） -->
             <div class="flex-1 overflow-y-auto overflow-x-hidden min-h-0 w-full px-1 py-2 space-y-1 mt-1">
               <div
                 v-for="note in sortedNotes"
@@ -424,7 +376,6 @@ onMounted(async () => {
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                 </button>
-                <!-- hover 悬浮弹出：文件名 + 标题 + 索引状态 -->
                 <div
                   class="absolute left-[calc(100%+4px)] top-0 hidden group-hover/session:block hover:block z-50 pointer-events-none"
                 >
@@ -462,9 +413,7 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- ── 展开状态 ── -->
           <div v-else class="flex flex-col min-h-0 flex-1 overflow-hidden">
-            <!-- 上传按钮 -->
             <div class="px-3 pt-3 pb-2 shrink-0">
               <button
                 @click="triggerUpload"
@@ -480,7 +429,6 @@ onMounted(async () => {
               </button>
             </div>
 
-            <!-- 搜索栏 -->
             <div class="px-3 pb-2 shrink-0">
               <SearchBar
                 @refresh-done="handleRefreshDone"
@@ -489,14 +437,12 @@ onMounted(async () => {
               />
             </div>
 
-            <!-- 笔记列表（可滚动，按修改时间倒序） -->
             <div class="flex-1 min-h-0 px-3 pb-3 overflow-y-auto note-scroll-area">
               <div v-if="loadingNotes" class="flex items-center justify-center gap-2 text-xs text-brandGray-400 py-8">
                 <span class="w-3 h-3 rounded-full border-2 border-brandAccent/30 border-t-transparent animate-spin"></span>
                 加载中…
               </div>
 
-              <!-- 搜索无结果 -->
               <div v-else-if="notes.length === 0 && searchQuery" class="text-center py-12">
                 <svg class="w-10 h-10 mx-auto text-brandGray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -506,7 +452,6 @@ onMounted(async () => {
                 <p class="text-[10px] text-brandGray-300 mt-1">试试其他关键词</p>
               </div>
 
-              <!-- 真的没有笔记 -->
               <div v-else-if="notes.length === 0" class="text-center py-12">
                 <svg class="w-10 h-10 mx-auto text-brandGray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -527,7 +472,6 @@ onMounted(async () => {
                   }"
                   class="group relative flex items-center gap-2 px-2.5 py-2.5 rounded-lg border cursor-pointer transition-all"
                 >
-                  <!-- 索引状态标识 -->
                   <div
                     v-if="note.indexed"
                     class="shrink-0 w-2 h-2 rounded-full bg-green-400"
@@ -543,7 +487,6 @@ onMounted(async () => {
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   <div class="flex-1 min-w-0">
-                    <!-- 悬浮显示完整文件名 + 索引状态 -->
                     <p
                       class="text-xs text-brandGray-700 truncate font-medium"
                       :title="note.path.split('/').pop() || note.path"
@@ -558,7 +501,6 @@ onMounted(async () => {
                       <span v-if="note.last_modified">{{ formatTime(note.last_modified) }}</span>
                     </p>
                   </div>
-                  <!-- 索引按钮 (仅未索引时显示，hover 可见) -->
                   <button
                     v-if="!note.indexed"
                     @click.stop="handleIndexNote(note)"
@@ -579,7 +521,6 @@ onMounted(async () => {
                       class="block w-3.5 h-3.5 rounded-full border-2 border-brandGray-400 border-t-transparent animate-spin"
                     ></span>
                   </button>
-                  <!-- 删除按钮 (hover 可见) -->
                   <button
                     @click.stop="handleDeleteNote(note)"
                     :disabled="deletingPath === note.path"
@@ -605,7 +546,6 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- 隐藏的文件输入（支持多选） -->
         <input
           ref="fileInput"
           type="file"
@@ -615,7 +555,6 @@ onMounted(async () => {
           @change="handleFileSelected"
         />
 
-        <!-- ═══ 折叠/展开 切换按钮 (固定底部) ═══ -->
         <div class="shrink-0 border-t border-brandAccent/10 bg-brandBg">
           <button
             @click="toggleSidebar"
@@ -637,7 +576,6 @@ onMounted(async () => {
         </div>
       </aside>
 
-      <!-- ── 右侧：阅读器 / 空状态 ── -->
       <section class="flex-1 min-w-0 min-h-0 flex flex-col bg-brandBg/40 overflow-hidden">
         <NoteReader
           v-if="selectedNote"
@@ -658,11 +596,10 @@ onMounted(async () => {
       </section>
     </main>
 
-    <!-- ═══ 删除确认弹窗 ═══ -->
     <ConfirmDialog
       :visible="confirmDelete.visible"
       title="删除笔记"
-      :message="`确定删除「${confirmDelete.note?.title || confirmDelete.note?.path || ''}」？\n删除后索引将自动同步。`"
+      :message="'确定删除「' + (confirmDelete.note?.title || confirmDelete.note?.path || '') + '」？\n删除后索引将自动同步。'"
       confirm-text="删除"
       cancel-text="取消"
       :danger="true"

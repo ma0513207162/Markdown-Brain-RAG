@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { fetchNotes, type NoteInfo } from "../api";
+import { fetchNotes, triggerIndex, type NoteInfo } from "../api";
 
 const emit = defineEmits<{
   refreshDone: [message: string];
@@ -39,6 +39,9 @@ async function handleRefresh() {
   if (refreshing.value) return;
   refreshing.value = true;
   try {
+    const res = await triggerIndex();
+    emit("refreshDone", res.message);
+    // 刷新后重新加载笔记列表
     const results = await fetchNotes(query.value.trim() || undefined);
     emit("searchResults", results, "");
   } catch {
