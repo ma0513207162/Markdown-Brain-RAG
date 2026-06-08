@@ -100,7 +100,7 @@ onUnmounted(() => {
       </div>
     </nav>
 
-    <!-- ═══ Hero ═══ -->
+    <!-- ═══ Hero + 交互式预览：左右布局 ═══ -->
     <section class="relative overflow-hidden">
       <!-- 背景装饰圆 -->
       <div
@@ -112,73 +112,174 @@ onUnmounted(() => {
         style="background: radial-gradient(circle, #99afb5 0%, transparent 70%);"
       ></div>
 
-      <div class="max-w-4xl mx-auto px-6 pt-24 pb-16 md:pt-32 md:pb-24 text-center relative z-10">
-        <!-- 徽章 -->
-        <div
-          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
-                 text-brandAccent bg-brandAccent/10 border border-brandAccent/20 mb-8
-                 animate-fade-in"
-        >
-          <span class="w-1.5 h-1.5 rounded-full bg-brandAccent animate-pulse-slow"></span>
-          v0.1.0 · 开源 · 本地优先
-        </div>
+      <div class="max-w-6xl mx-auto px-6 pt-24 pb-16 md:pt-32 md:pb-28 relative z-10">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-12 lg:gap-16">
+          <!-- 左栏：Hero -->
+          <div class="flex-1 min-w-0">
+            <!-- 徽章 -->
+            <div
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
+                     text-brandAccent bg-brandAccent/10 border border-brandAccent/20 mb-6
+                     animate-fade-in"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-brandAccent animate-pulse-slow"></span>
+              v0.1.0 · 开源 · 本地优先
+            </div>
 
-        <!-- 主标题 -->
-        <h1
-          class="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight text-brandGray-700 leading-[1.08] animate-slide-up"
-          style="animation-delay: 0.1s"
-        >
-          让本地笔记<br />
-          成为触手可及的
-          <span class="relative whitespace-nowrap">
-            <span class="relative z-10">第二大脑</span>
-            <span
-              class="absolute inset-x-0 bottom-1 h-3 bg-brandAccent/15 -skew-x-3 rounded-sm"
-            ></span>
-          </span>
-        </h1>
+            <!-- 主标题 -->
+            <h1
+              class="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-tight text-brandGray-700 leading-[1.08] animate-slide-up"
+              style="animation-delay: 0.1s"
+            >
+              让本地笔记<br />
+              成为触手可及的
+              <span class="relative whitespace-nowrap">
+                <span class="relative z-10">第二大脑</span>
+                <span
+                  class="absolute inset-x-0 bottom-1 h-3 bg-brandAccent/15 -skew-x-3 rounded-sm"
+                ></span>
+              </span>
+            </h1>
 
-        <!-- Tagline -->
-        <p
-          class="mt-6 text-base md:text-lg text-brandGray-400 max-w-2xl mx-auto leading-relaxed animate-fade-in"
-          style="animation-delay: 0.2s"
-        >
-          基于 DeepSeek + ChromaDB 构建的本地 AI 第二大脑。<br />
-          将你的 Markdown 笔记转化为可智能检索、流式对话的知识系统。<br />
-          零数据上传，百分百隐私安全。
-        </p>
+            <!-- Tagline -->
+            <p
+              class="mt-6 text-base md:text-lg text-brandGray-400 max-w-xl leading-relaxed animate-fade-in"
+              style="animation-delay: 0.2s"
+            >
+              基于 DeepSeek + ChromaDB 构建的本地 AI 第二大脑。<br />
+              将你的 Markdown 笔记转化为可智能检索、流式对话的知识系统。<br />
+              零数据上传，百分百隐私安全。
+            </p>
 
-        <!-- CTA -->
-        <div
-          class="mt-10 flex items-center justify-center gap-4 animate-fade-in"
-          style="animation-delay: 0.3s"
-        >
-          <button
-            @click="emit('enter')"
-            class="px-8 py-3 text-base font-medium text-white bg-brandGray-700
-                   rounded-xl hover:bg-brandGray-800 active:scale-[0.97]
-                   transition-all duration-200 shadow-md hover:shadow-lg
-                   hover:-translate-y-0.5"
-          >
-            <span class="flex items-center gap-2">
-              立即启动
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-              </svg>
-            </span>
-          </button>
+            <!-- CTA -->
+            <div
+              class="mt-8 flex items-center gap-4 animate-fade-in"
+              style="animation-delay: 0.3s"
+            >
+              <button
+                @click="emit('enter')"
+                class="px-8 py-3 text-base font-medium text-white bg-brandGray-700
+                       rounded-xl hover:bg-brandGray-800 active:scale-[0.97]
+                       transition-all duration-200 shadow-md hover:shadow-lg
+                       hover:-translate-y-0.5"
+              >
+                <span class="flex items-center gap-2">
+                  立即启动
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                  </svg>
+                </span>
+              </button>
 
-          <a
-            href="https://gitee.com/ma0513207162/markdown-brain-rag"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="px-8 py-3 text-base font-medium text-brandGray-500
-                   border border-brandAccent/30 rounded-xl
-                   hover:border-brandAccent/60 hover:text-brandGray-700
-                   active:scale-[0.97] transition-all duration-200"
-          >
-            Gitee
-          </a>
+              <a
+                href="https://gitee.com/ma0513207162/markdown-brain-rag"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-8 py-3 text-base font-medium text-brandGray-500
+                       border border-brandAccent/30 rounded-xl
+                       hover:border-brandAccent/60 hover:text-brandGray-700
+                       active:scale-[0.97] transition-all duration-200"
+              >
+                Gitee
+              </a>
+            </div>
+          </div>
+
+          <!-- 右栏：交互式动态预览 -->
+          <div class="flex-1 min-w-0">
+            <div class="mb-6 animate-fade-in">
+              <h2 class="text-xl font-bold text-brandGray-700">看它如何工作</h2>
+              <p class="mt-1 text-sm text-brandGray-400">
+                模拟一次完整的 RAG 流式对话 — 从提问到 AI 引用笔记片段
+              </p>
+            </div>
+
+            <!-- 模拟终端 -->
+            <div
+              class="rounded-2xl border border-brandAccent/20 bg-white/60 backdrop-blur-sm
+                     shadow-sm overflow-hidden animate-slide-up"
+            >
+              <!-- 终端标题栏 -->
+              <div
+                class="flex items-center gap-2 px-4 py-3 border-b border-brandAccent/10
+                       bg-brandGray-50/50"
+              >
+                <span class="w-2.5 h-2.5 rounded-full bg-red-300"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-yellow-300"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-green-300"></span>
+                <span class="ml-2 text-[10px] text-brandGray-400 font-mono">chat /api/chat/stream — SSE</span>
+                <span class="ml-auto text-[10px] text-brandGray-400/60 font-mono">streaming</span>
+              </div>
+
+              <!-- 终端内容 -->
+              <div class="p-5 space-y-4 min-h-[280px]">
+                <!-- 用户消息 -->
+                <div v-for="(msg, i) in visibleMessages" :key="i">
+                  <div v-if="msg.role === 'user'" class="flex justify-end">
+                    <div
+                      class="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-br-md text-sm
+                             text-white leading-relaxed animate-slide-up"
+                      style="background-color: #2d3748;"
+                    >
+                      {{ msg.text }}
+                    </div>
+                  </div>
+
+                  <!-- AI 回复 -->
+                  <div v-else class="flex justify-start">
+                    <div
+                      class="max-w-[90%] px-4 py-2.5 rounded-2xl rounded-bl-md text-sm
+                             text-brandGray-700 leading-relaxed bg-white border border-brandAccent/15 animate-slide-up"
+                    >
+                      <div class="flex items-center gap-2 mb-1 text-[10px] text-brandAccent font-medium">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                        </svg>
+                        AI 助手 · 基于笔记回答
+                      </div>
+                      <p class="leading-relaxed">
+                        {{ msg.text }}
+                        <span v-if="i === visibleMessages.length - 1 && showCursor" class="inline-block w-[2px] h-4 bg-brandAccent ml-0.5 animate-blink align-middle"></span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 引用来源卡片 (动画弹出) -->
+                <transition name="citation">
+                  <div v-if="showCitations" class="flex justify-start pl-2">
+                    <div class="space-y-2 w-full max-w-[90%]">
+                      <p class="text-[10px] text-brandGray-400 font-medium pl-1 animate-fade-in">📎 引用的笔记来源</p>
+                      <div class="flex flex-wrap gap-2">
+                        <div
+                          v-for="(c, ci) in citations"
+                          :key="ci"
+                          class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/80 border border-brandAccent/15
+                                 text-xs text-brandGray-500 shadow-sm animate-slide-up"
+                          :style="{ animationDelay: `${ci * 0.1}s` }"
+                        >
+                          <svg class="w-3.5 h-3.5 shrink-0 text-brandAccent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                          </svg>
+                          <span>{{ c.title }}</span>
+                          <span class="text-[10px] text-brandAccent font-mono">{{ (c.score * 100).toFixed(0) }}%</span>
+                        </div>
+                      </div>
+                      <!-- 片段预览 -->
+                      <div
+                        class="mt-2 px-3 py-2 rounded-lg bg-brandGray-50/80 border border-brandAccent/10
+                               text-[11px] text-brandGray-400 leading-relaxed animate-fade-in"
+                      >
+                        "{{ citations[0].snippet }}"
+                      </div>
+                    </div>
+                  </div>
+                </transition>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -260,102 +361,6 @@ onUnmounted(() => {
             流式响应。检索 → 排序 → 拼接 → 生成，全链路异步非阻塞，
             首 Token 延迟 < 500ms。
           </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ═══ 交互式动态预览 ═══ -->
-    <section class="max-w-3xl mx-auto px-6 pb-24 md:pb-32">
-      <div class="text-center mb-10 animate-fade-in">
-        <h2 class="text-2xl font-bold text-brandGray-700">看它如何工作</h2>
-        <p class="mt-2 text-sm text-brandGray-400">
-          模拟一次完整的 RAG 流式对话 — 从提问到 AI 引用笔记片段
-        </p>
-      </div>
-
-      <!-- 模拟终端 -->
-      <div
-        class="rounded-2xl border border-brandAccent/20 bg-white/60 backdrop-blur-sm
-               shadow-sm overflow-hidden animate-slide-up"
-      >
-        <!-- 终端标题栏 -->
-        <div
-          class="flex items-center gap-2 px-4 py-3 border-b border-brandAccent/10
-                 bg-brandGray-50/50"
-        >
-          <span class="w-2.5 h-2.5 rounded-full bg-red-300"></span>
-          <span class="w-2.5 h-2.5 rounded-full bg-yellow-300"></span>
-          <span class="w-2.5 h-2.5 rounded-full bg-green-300"></span>
-          <span class="ml-2 text-[10px] text-brandGray-400 font-mono">chat /api/chat/stream — SSE</span>
-          <span class="ml-auto text-[10px] text-brandGray-400/60 font-mono">streaming</span>
-        </div>
-
-        <!-- 终端内容 -->
-        <div class="p-5 space-y-4 min-h-[280px]">
-          <!-- 用户消息 -->
-          <div v-for="(msg, i) in visibleMessages" :key="i">
-            <div v-if="msg.role === 'user'" class="flex justify-end">
-              <div
-                class="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-br-md text-sm
-                       text-white leading-relaxed animate-slide-up"
-                style="background-color: #2d3748;"
-              >
-                {{ msg.text }}
-              </div>
-            </div>
-
-            <!-- AI 回复 -->
-            <div v-else class="flex justify-start">
-              <div
-                class="max-w-[90%] px-4 py-2.5 rounded-2xl rounded-bl-md text-sm
-                       text-brandGray-700 leading-relaxed bg-white border border-brandAccent/15 animate-slide-up"
-              >
-                <div class="flex items-center gap-2 mb-1 text-[10px] text-brandAccent font-medium">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                  </svg>
-                  AI 助手 · 基于笔记回答
-                </div>
-                <p class="leading-relaxed">
-                  {{ msg.text }}
-                  <span v-if="i === visibleMessages.length - 1 && showCursor" class="inline-block w-[2px] h-4 bg-brandAccent ml-0.5 animate-blink align-middle"></span>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- 引用来源卡片 (动画弹出) -->
-          <transition name="citation">
-            <div v-if="showCitations" class="flex justify-start pl-2">
-              <div class="space-y-2 w-full max-w-[90%]">
-                <p class="text-[10px] text-brandGray-400 font-medium pl-1 animate-fade-in">📎 引用的笔记来源</p>
-                <div class="flex flex-wrap gap-2">
-                  <div
-                    v-for="(c, ci) in citations"
-                    :key="ci"
-                    class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/80 border border-brandAccent/15
-                           text-xs text-brandGray-500 shadow-sm animate-slide-up"
-                    :style="{ animationDelay: `${ci * 0.1}s` }"
-                  >
-                    <svg class="w-3.5 h-3.5 shrink-0 text-brandAccent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <span>{{ c.title }}</span>
-                    <span class="text-[10px] text-brandAccent font-mono">{{ (c.score * 100).toFixed(0) }}%</span>
-                  </div>
-                </div>
-                <!-- 片段预览 -->
-                <div
-                  class="mt-2 px-3 py-2 rounded-lg bg-brandGray-50/80 border border-brandAccent/10
-                         text-[11px] text-brandGray-400 leading-relaxed animate-fade-in"
-                >
-                  "{{ citations[0].snippet }}"
-                </div>
-              </div>
-            </div>
-          </transition>
         </div>
       </div>
     </section>

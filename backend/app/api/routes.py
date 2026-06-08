@@ -59,6 +59,19 @@ def _reload_api_key_from_db():
         settings.CHAT_MODEL = db_chat_model
 
 
+def _get_chunk_settings_from_db() -> dict:
+    """从 DB settings 表读取 CHUNK_SIZE / CHUNK_OVERLAP / TOP_K, 回退到 config.py 默认值"""
+    chunk_size_str = get_setting("CHUNK_SIZE")
+    overlap_str = get_setting("CHUNK_OVERLAP")
+    top_k_str = get_setting("TOP_K")
+
+    return {
+        "chunk_size": int(chunk_size_str) if chunk_size_str else settings.CHUNK_SIZE,
+        "chunk_overlap": int(overlap_str) if overlap_str else settings.CHUNK_OVERLAP,
+        "top_k": int(top_k_str) if top_k_str else settings.TOP_K,
+    }
+
+
 # ============================================================
 #  GET /notes — 笔记列表
 # ============================================================
@@ -170,11 +183,15 @@ async def upload_note(file: UploadFile = File(...)):
 
     # ── 新增：增量索引 ──
     try:
-        records = load_and_chunk_single(dest)
-
+        db_settings = _get_chunk_settings_from_db()
+        records = load_and_chunk_single(
+            dest,
+            chunk_size=db_settings["chunk_size"],
+            overlap=db_settings["chunk_overlap"],
+        )           # 分块
         if records:
             texts = [r.text for r in records]
-            embeddings = embed_batch(texts)
+            embeddings = embed_batch(texts)             # 向量化
 
             ids = [f"{dest.stem}_{i}" for i, r in enumerate(records)]
             metadatas = [r.metadata for r in records]
@@ -397,7 +414,12 @@ async def batch_index_notes(request: BatchIndexRequest):
                     continue
 
             source_name = file_path.name
-            records = load_and_chunk_single(file_path)
+            db_settings = _get_chunk_settings_from_db()
+            records = load_and_chunk_single(
+                file_path,
+                chunk_size=db_settings["chunk_size"],
+                overlap=db_settings["chunk_overlap"],
+            )
 
             if not records:
                 details.append({"path": path, "status": "skipped", "message": "内容为空"})
@@ -684,7 +706,12 @@ async def index_single_note(path: str):
 
     # ── 分块 ──
     try:
-        records = load_and_chunk_single(file_path)
+        db_settings = _get_chunk_settings_from_db()
+        records = load_and_chunk_single(
+            file_path,
+            chunk_size=db_settings["chunk_size"],
+            overlap=db_settings["chunk_overlap"],
+        )
     except Exception as e:
         logger.error(f"分块失败: {file_path}, {e}")
         raise HTTPException(status_code=500, detail=f"文件处理失败: {str(e)}")
@@ -765,10 +792,11 @@ async def refresh_index():
 
     # ── Step 2: 扫描 + 分块 ──
     try:
+        db_settings = _get_chunk_settings_from_db()
         records = load_and_chunk(
             md_dir=settings.MARKDOWN_DIR,
-            chunk_size=settings.CHUNK_SIZE,
-            overlap=settings.CHUNK_OVERLAP,
+            chunk_size=db_settings["chunk_size"],
+            overlap=db_settings["chunk_overlap"],
         )
     except Exception as e:
         logger.error(f"扫描文件失败: {e}")
@@ -869,7 +897,8 @@ async def search(
 
     # ── 语义检索 ──
     try:
-        results, _ = retrieve_context(query=q, top_k=top_k)
+        db_settings = _get_chunk_settings_from_db()
+        results, _ = retrieve_context(query=q, top_k=top_k or db_settings["top_k"])
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -936,7 +965,8 @@ async def chat_stream(request: ChatStreamRequest):
     # ── 1. 检索上下文 ──
     retrieval_error: str | None = None
     try:
-        results, context_text = retrieve_context(query=request.query, top_k=settings.TOP_K)
+        db_settings = _get_chunk_settings_from_db()
+        results, context_text = retrieve_context(query=request.query, top_k=db_settings["top_k"])
     except Exception as e:
         retrieval_error = f"笔记检索异常: {str(e)}"
         logger.error(retrieval_error)

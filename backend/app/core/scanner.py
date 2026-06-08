@@ -75,8 +75,8 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
     """
     try:
         post = frontmatter.loads(content)
-        meta: dict = dict(post.metadata)
-        body: str = post.content
+        meta: dict = dict(post.metadata)            # 确保是普通 dict 而不是特殊类型
+        body: str = post.content                # post.content 已经是 str 类型, 不需要再调用 str() 或 .strip()  
     except Exception:
         # 解析失败时, 全文当作 body
         meta, body = {}, content
@@ -204,8 +204,8 @@ def load_and_chunk_single(
 
     复用已有的 parse_frontmatter() 和 chunk_text()。
     """
-    chunk_size = chunk_size or settings.CHUNK_SIZE
-    overlap = overlap or settings.CHUNK_OVERLAP
+    chunk_size = chunk_size or settings.CHUNK_SIZE          # 块的大小默认 500 token
+    overlap = overlap or settings.CHUNK_OVERLAP             # overlap 默认 50 token
 
     if not file_path.exists() or not file_path.is_file():
         return []
@@ -214,7 +214,7 @@ def load_and_chunk_single(
     if not raw.strip():
         return []
 
-    meta, body = parse_frontmatter(raw)
+    meta, body = parse_frontmatter(raw)         # 解析 frontmatter
 
     title = meta.get("title", file_path.stem)
     raw_tags = meta.get("tags", [])
