@@ -28,10 +28,12 @@ def _sync_runtime_settings(payload: dict[str, str]):
 
 
 def _mask_api_key(key: str) -> str:
-    """将 API Key 脱敏: sk-xxxxxxxxxxxxf3a → sk-****f3a"""
+    """将 API Key 脱敏: sk-62a49...8f5f"""
     if len(key) <= 8:
-        return "****"
-    return key[:3] + "****" + key[-3:]
+        return "***********************"
+    prefix = key[:8]
+    suffix = key[-4:]
+    return f"{prefix}***********************{suffix}"
 
 
 # ═══════════════════════════════════════════════════════════
@@ -82,11 +84,6 @@ async def save_settings(payload: dict[str, str]):
     """
     if not payload:
         raise HTTPException(status_code=400, detail="请求体不能为空")
-
-    # 简单校验: 如果传了 API Key, 检查格式
-    api_key = payload.get("DEEPSEEK_API_KEY")
-    if api_key is not None and api_key.strip() == "":
-        raise HTTPException(status_code=400, detail="API Key 不能为空字符串")
 
     set_settings_batch(payload)
 

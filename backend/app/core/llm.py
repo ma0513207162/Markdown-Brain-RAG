@@ -89,9 +89,9 @@ async def stream_chat_with_rag(
         timeout=60,
     )
 
-    # ── 4. 逐个 yield token ──
+    # ── 4. 逐个 yield token (转义 \n 防止 SSE 协议冲突) ──
     async for chunk in stream:
         if chunk.choices and len(chunk.choices) > 0:
             delta = chunk.choices[0].delta
             if delta and delta.content:
-                yield delta.content
+                yield delta.content.replace("\n", "\\n")

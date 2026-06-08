@@ -104,7 +104,8 @@ function handleSSEEvent(eventType: string, payload: string, msg: Message) {
       break;
     }
     default:
-      msg.content += payload;
+      // 解码后端转义的换行符
+      msg.content += payload.replace(/\\n/g, "\n");
       break;
   }
 }
@@ -345,7 +346,6 @@ export const useChatStore = defineStore("chat", () => {
       const decoder = new TextDecoder();
       let buffer = "";
       let currentEvent = "";
-      let chunkCount = 0;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -356,19 +356,19 @@ export const useChatStore = defineStore("chat", () => {
         buffer = parts.pop() ?? "";
 
         for (const line of parts) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("event: ")) {
-            currentEvent = trimmed.slice(7);
-          } else if (trimmed.startsWith("data: ")) {
-            handleSSEEvent(currentEvent, trimmed.slice(6), assistantMsg);
+          if (line.startsWith("event: ")) {
+            currentEvent = line.slice(7).trim();
+          } else if (line.startsWith("data: ")) {
+            const payload = line.slice(6);
+            handleSSEEvent(currentEvent, payload, assistantMsg);
             currentEvent = "";
           }
         }
 
-        chunkCount++;
-        if (chunkCount % 20 === 0 || done) {
-          nextTick(() => scrollTrigger.value++);
-        }
+        // 替换整个 sessions 引用 → 强制所有 computed 重新求值 → 触发 DOM 更新
+        sessions.value = { ...sessions.value, [sid]: { ...sessions.value[sid]!, messages: [...session.messages] } };
+        scrollTrigger.value++;
+        await nextTick();
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);

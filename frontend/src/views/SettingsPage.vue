@@ -19,6 +19,7 @@ const form = ref<Record<string, string>>({
   TOP_K: "5",
 });
 
+const showKey = ref(false);
 const saving = ref(false);
 const testing = ref(false);
 const testResult = ref<{ ok: boolean; message: string } | null>(null);
@@ -28,6 +29,7 @@ const saveMessage = ref("");
 onMounted(async () => {
   try {
     const remote = await fetchSettings();
+    form.value.DEEPSEEK_API_KEY = remote.DEEPSEEK_API_KEY || "";
     form.value.DEEPSEEK_BASE_URL = remote.DEEPSEEK_BASE_URL || form.value.DEEPSEEK_BASE_URL;
     form.value.CHAT_MODEL = remote.CHAT_MODEL || form.value.CHAT_MODEL;
     form.value.CHUNK_SIZE = remote.CHUNK_SIZE || form.value.CHUNK_SIZE;
@@ -47,9 +49,7 @@ async function handleSave() {
   try {
     const payload: AppSettings = {};
     for (const [key, value] of Object.entries(form.value)) {
-      if (value.trim() !== "") {
-        payload[key] = value.trim();
-      }
+      payload[key] = value.trim();
     }
     await saveSettings(payload);
     saveMessage.value = "✅ 保存成功";
@@ -143,15 +143,37 @@ async function handleTest() {
             <label class="block text-xs font-medium text-brandGray-500 mb-1.5">
               DeepSeek API Key
             </label>
-            <input
-              v-model="form.DEEPSEEK_API_KEY"
-              type="password"
-              placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-              class="w-full px-3.5 py-2.5 text-sm bg-brandGray-50/80 border border-brandAccent/15
-                     rounded-xl placeholder-brandGray-300
-                     focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
-                     transition-all font-mono"
-            />
+            <div class="relative">
+              <input
+                v-model="form.DEEPSEEK_API_KEY"
+                :type="showKey ? 'text' : 'password'"
+                placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                class="w-full px-3.5 py-2.5 pr-10 text-sm bg-brandGray-50/80 border border-brandAccent/15
+                       rounded-xl placeholder-brandGray-300
+                       focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
+                       transition-all font-mono"
+              />
+              <button
+                type="button"
+                @click="showKey = !showKey"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center
+                       text-brandGray-400 hover:text-brandGray-600 rounded-md hover:bg-brandAccent/8 transition-all"
+                :title="showKey ? '隐藏 Key' : '显示 Key'"
+              >
+                <!-- 睁眼 -->
+                <svg v-if="showKey" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <!-- 闭眼 -->
+                <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+              </button>
+            </div>
             <p class="text-[11px] text-brandGray-400 mt-1.5">
               留空表示不修改现有 Key。首次使用必须填写。
             </p>
@@ -231,7 +253,7 @@ async function handleTest() {
               用于对话生成。如 <code class="text-brandGray-500 bg-brandGray-100 px-1 rounded text-[10px]">deepseek-chat</code>、<code class="text-brandGray-500 bg-brandGray-100 px-1 rounded text-[10px]">gpt-4o-mini</code>
             </p>
             <p class="text-[11px] text-brandGray-500 mt-2 bg-brandGray-50 rounded-lg px-3 py-2 border border-brandAccent/10">
-              📍 向量化（Embedding）使用本地 <code class="text-brandGray-600 bg-brandGray-100 px-1 rounded text-[10px]">all-MiniLM-L6-v2</code> 模型，
+              向量化（Embedding）使用本地 <code class="text-brandGray-600 bg-brandGray-100 px-1 rounded text-[10px]">all-MiniLM-L6-v2</code> 模型，
               完全本地运行，无需 API Key，零费用。
             </p>
           </div>
@@ -318,7 +340,7 @@ async function handleTest() {
               <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
               保存中…
             </span>
-            <span v-else>💾 保存设置</span>
+            <span v-else>保存设置</span>
           </button>
         </div>
       </div>

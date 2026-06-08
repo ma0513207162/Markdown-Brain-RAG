@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from "vue";
 import { useChatStore, type Source } from "../stores/chat";
+import VueMarkdown from "vue-markdown-render";
+
+/** markdown-it 选项 */
+const mdOptions = {
+  html: false,
+  linkify: true,
+  typographer: true,
+  breaks: true,
+};
 
 const store = useChatStore();
 const input = ref("");
@@ -90,14 +99,23 @@ function sourceLabel(s: Source): string {
                 'bg-white text-brandGray-700 rounded-2xl rounded-bl-md border border-brandAccent/10': msg.role === 'assistant',
                 'bg-red-50 text-red-700 border border-red-200 rounded-2xl': msg.role === 'error',
               }"
-              class="px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words"
+              class="px-4 py-3 text-sm leading-relaxed break-words"
             >
-              {{ msg.content }}
-              <!-- 流式闪烁光标 -->
-              <span
-                v-if="store.isStreaming && i === store.messages.length - 1 && msg.role === 'assistant'"
-                class="inline-block w-[2px] h-[1em] bg-brandAccent ml-0.5 animate-pulse align-middle"
-              ></span>
+              <!-- 用户 & 错误消息: 纯文本 -->
+              <template v-if="msg.role !== 'assistant'">
+                <div class="whitespace-pre-wrap">{{ msg.content }}</div>
+              </template>
+              <!-- AI 消息: Markdown 渲染 -->
+              <template v-else>
+                <div class="markdown-body">
+                  <VueMarkdown :source="msg.content" :options="mdOptions" />
+                </div>
+                <!-- 流式闪烁光标 -->
+                <span
+                  v-if="store.isStreaming && i === store.messages.length - 1"
+                  class="inline-block w-[2px] h-[1em] bg-brandAccent ml-0.5 animate-pulse align-middle"
+                ></span>
+              </template>
             </div>
 
             <!-- 引用来源 (仅 AI 消息) -->
@@ -159,3 +177,141 @@ function sourceLabel(s: Source): string {
     </div>
   </div>
 </template>
+
+<style>
+/* ── 对话消息 Markdown 渲染样式 ── */
+.markdown-body {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #374151;
+}
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+.markdown-body > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body p {
+  margin: 0.4em 0;
+}
+.markdown-body p:first-child {
+  margin-top: 0;
+}
+.markdown-body p:last-child {
+  margin-bottom: 0;
+}
+
+/* 标题 — 对话中缩小 */
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-weight: 600;
+  margin: 0.7em 0 0.3em;
+  color: #111827;
+}
+.markdown-body h1 { font-size: 1.25em; }
+.markdown-body h2 { font-size: 1.15em; }
+.markdown-body h3 { font-size: 1.08em; }
+
+/* 列表 */
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0.4em 0;
+  padding-left: 1.5em;
+}
+.markdown-body li {
+  margin: 0.15em 0;
+}
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: 0.05em 0;
+}
+
+/* 代码 */
+.markdown-body code {
+  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  font-size: 0.86em;
+  background: #f3f4f6;
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+  color: #e11d48;
+}
+.markdown-body pre {
+  background: #1f2937;
+  color: #f3f4f6;
+  padding: 0.8em 1em;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 0.6em 0;
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+.markdown-body pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-size: inherit;
+  border-radius: 0;
+}
+
+/* 引用 */
+.markdown-body blockquote {
+  margin: 0.4em 0;
+  padding: 0.3em 0.8em;
+  border-left: 3px solid #99afb5;
+  background: #f9fafb;
+  border-radius: 0 6px 6px 0;
+  color: #6b7280;
+}
+.markdown-body blockquote p {
+  margin: 0.2em 0;
+}
+
+/* 链接 */
+.markdown-body a {
+  color: #2563eb;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s;
+}
+.markdown-body a:hover {
+  border-bottom-color: #2563eb;
+}
+
+/* 粗体/斜体 */
+.markdown-body strong {
+  font-weight: 600;
+  color: #111827;
+}
+
+/* 表格 */
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6em 0;
+  font-size: 0.9em;
+}
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid #d1d5db;
+  padding: 0.35em 0.6em;
+  text-align: left;
+}
+.markdown-body th {
+  background: #f3f4f6;
+  font-weight: 600;
+}
+.markdown-body tr:nth-child(even) {
+  background: #f9fafb;
+}
+
+/* 分割线 */
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+  margin: 0.8em 0;
+}
+</style>
