@@ -12,6 +12,7 @@ export interface NoteInfo {
   title: string;
   size_bytes: number;
   last_modified: string;
+  indexed: boolean;
 }
 
 export interface NoteContent {

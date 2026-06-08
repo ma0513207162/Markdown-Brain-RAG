@@ -8,7 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
-from openai import APIError as OpenAIAPIError
 
 from backend.config import settings
 from backend.app.api.schemas import (
@@ -64,11 +63,16 @@ async def list_notes(
     """获取 data/markdown/ 下的所有 .md 文件信息
 
     支持可选的 query 参数, 按文件名 (含 stem) 或 frontmatter title 模糊过滤。
+    同时标注每篇笔记是否已被向量化存储。
 
     返回:
-        笔记元信息列表, 每个元素含 path / title / size_bytes / last_modified
+        笔记元信息列表, 每个元素含 path / title / size_bytes / last_modified / indexed
     """
     files = scan_markdown_files(settings.MARKDOWN_DIR)
+
+    # ── 获取已索引的 source 集合 ──
+    indexed_sources = chroma_client.get_indexed_sources()
+
     notes: list[NoteInfo] = []
 
     for fp in files:
@@ -93,6 +97,10 @@ async def list_notes(
             if q not in stem and q not in title.lower():
                 continue
 
+        # ── 判断是否已索引 ──
+        source_name = fp.name  # chroma 中 source 存的是文件名
+        is_indexed = source_name in indexed_sources
+
         stat = fp.stat()
         mtime_iso = datetime.fromtimestamp(stat.st_mtime).isoformat()
         notes.append(NoteInfo(
@@ -100,6 +108,7 @@ async def list_notes(
             title=title,
             size_bytes=stat.st_size,
             last_modified=mtime_iso,
+            indexed=is_indexed,
         ))
 
     return notes
@@ -526,10 +535,6 @@ async def chat_stream(request: ChatStreamRequest):
     retrieval_error: str | None = None
     try:
         results, context_text = retrieve_context(query=request.query, top_k=settings.TOP_K)
-    except OpenAIAPIError as e:
-        retrieval_error = f"笔记检索服务暂时不可用: {e.message}"
-        logger.error(retrieval_error)
-        results, context_text = [], ""
     except Exception as e:
         retrieval_error = f"笔记检索异常: {str(e)}"
         logger.error(retrieval_error)
@@ -568,11 +573,6 @@ async def chat_stream(request: ChatStreamRequest):
             # API Key 未配置等可预见的错误
             error_msg = str(e)
             logger.error(f"对话错误: {error_msg}")
-            yield f"data: [ERROR] {error_msg}\n\n"
-
-        except OpenAIAPIError as e:
-            error_msg = f"DeepSeek API 调用失败: {e.message}"
-            logger.error(error_msg)
             yield f"data: [ERROR] {error_msg}\n\n"
 
         except Exception as e:

@@ -57,8 +57,22 @@ watch(
       <div class="flex items-center gap-3 min-w-0">
         <!-- 标题 -->
         <div class="min-w-0">
-          <h2 class="text-sm font-semibold text-brandGray-700 truncate">
+          <h2 class="text-sm font-semibold text-brandGray-700 truncate flex items-center gap-2">
             {{ content?.title || note?.title || "笔记预览" }}
+            <span
+              v-if="note?.indexed"
+              class="inline-flex items-center gap-1 text-[10px] text-green-600 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 font-normal shrink-0"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-green-400"></span>
+              已索引
+            </span>
+            <span
+              v-else
+              class="inline-flex items-center gap-1 text-[10px] text-brandGray-400 bg-brandGray-50 border border-brandAccent/15 rounded-full px-2 py-0.5 font-normal shrink-0"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-brandGray-300"></span>
+              待索引
+            </span>
           </h2>
           <p v-if="content" class="text-[10px] text-brandGray-400 truncate">
             {{ content.path }}

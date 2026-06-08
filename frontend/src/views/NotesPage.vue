@@ -386,7 +386,7 @@ onMounted(async () => {
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                 </button>
-                <!-- hover 悬浮弹出：文件名 + 标题 -->
+                <!-- hover 悬浮弹出：文件名 + 标题 + 索引状态 -->
                 <div
                   class="absolute left-[calc(100%+4px)] top-0 hidden group-hover/session:block hover:block z-50 pointer-events-none"
                 >
@@ -395,6 +395,19 @@ onMounted(async () => {
                   >
                     <div class="truncate font-medium">{{ note.path.split('/').pop() || note.path }}</div>
                     <div v-if="note.title" class="text-brandGray-400 truncate mt-0.5">{{ note.title }}</div>
+                    <div class="mt-1 flex items-center gap-1">
+                      <span
+                        v-if="note.indexed"
+                        class="inline-block w-1.5 h-1.5 rounded-full bg-green-400"
+                      ></span>
+                      <span
+                        v-else
+                        class="inline-block w-1.5 h-1.5 rounded-full bg-brandGray-300"
+                      ></span>
+                      <span class="text-[10px]" :class="note.indexed ? 'text-green-500' : 'text-brandGray-400'">
+                        {{ note.indexed ? '已向量化' : '未索引' }}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -476,16 +489,29 @@ onMounted(async () => {
                   }"
                   class="group relative flex items-center gap-2 px-2.5 py-2.5 rounded-lg border cursor-pointer transition-all"
                 >
+                  <!-- 索引状态标识 -->
+                  <div
+                    v-if="note.indexed"
+                    class="shrink-0 w-2 h-2 rounded-full bg-green-400"
+                    title="已向量化"
+                  ></div>
+                  <div
+                    v-else
+                    class="shrink-0 w-2 h-2 rounded-full bg-brandGray-300"
+                    title="未索引"
+                  ></div>
                   <svg class="w-4 h-4 shrink-0 text-brandGray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   <div class="flex-1 min-w-0">
-                    <!-- 悬浮显示完整文件名 -->
+                    <!-- 悬浮显示完整文件名 + 索引状态 -->
                     <p
                       class="text-xs text-brandGray-700 truncate font-medium"
                       :title="note.path.split('/').pop() || note.path"
-                    >{{ note.title || note.path }}</p>
+                    >
+                      {{ note.title || note.path }}
+                    </p>
                     <p class="text-[10px] text-brandGray-400 truncate flex items-center gap-1">
                       <span :title="note.path">{{ note.path }}</span>
                       <span class="text-brandGray-300">·</span>

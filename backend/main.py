@@ -41,11 +41,11 @@ async def lifespan(app: FastAPI):
     init_db()
     logger.info(f"🗄️  SQLite 已就绪: data/app.db")
 
-    # ── 2. 从 DB 加载 API Key (优先于 .env) ──
+    # ── 2. 从 DB 加载 Chat API Key (优先于 .env) ──
+    # Embedding 使用本地 sentence-transformers，不需要 API Key
     db_key = get_setting("DEEPSEEK_API_KEY")
     db_url = get_setting("DEEPSEEK_BASE_URL")
     db_chat_model = get_setting("CHAT_MODEL")
-    db_embed_model = get_setting("EMBEDDING_MODEL")
 
     if db_key:
         settings.DEEPSEEK_API_KEY = db_key
@@ -54,19 +54,18 @@ async def lifespan(app: FastAPI):
         settings.DEEPSEEK_BASE_URL = db_url
     if db_chat_model:
         settings.CHAT_MODEL = db_chat_model
-    if db_embed_model:
-        settings.EMBEDDING_MODEL = db_embed_model
 
-    # ── 3. 启动检查: DEEPSEEK_API_KEY ──
+    # ── 3. 启动检查: Chat API Key ──
+    # 注: 索引和搜索使用本地 sentence-transformers 模型，无需 API Key
     if not settings.DEEPSEEK_API_KEY:
         logger.warning("=" * 60)
         logger.warning("  ⚠️  DEEPSEEK_API_KEY 未配置!")
         logger.warning("  请在 .env 文件或前端设置页中填入你的 DeepSeek API Key")
         logger.warning("=" * 60)
-        logger.warning("  服务已启动, 但以下功能不可用:")
-        logger.warning("    ❌ 全量索引  (POST /api/index/refresh)")
-        logger.warning("    ❌ 语义搜索  (GET  /api/search)")
-        logger.warning("    ❌ RAG 对话  (POST /api/chat/stream)")
+        logger.warning("  服务已启动, 以下功能正常使用:")
+        logger.warning("    ✅ 全量索引  (POST /api/index/refresh)  — 本地模型")
+        logger.warning("    ✅ 语义搜索  (GET  /api/search)          — 本地模型")
+        logger.warning("    ❌ RAG 对话  (POST /api/chat/stream)     — 需 API Key")
         logger.warning("=" * 60)
     elif settings.DEEPSEEK_API_KEY == "sk-your-deepseek-api-key-here":
         logger.warning("=" * 60)
@@ -79,7 +78,7 @@ async def lifespan(app: FastAPI):
         logger.info(f"✅ DeepSeek API Key 已配置: {key_masked}")
         logger.info(f"   Base URL: {settings.DEEPSEEK_BASE_URL}")
         logger.info(f"   Chat Model: {settings.CHAT_MODEL}")
-        logger.info(f"   Embedding Model: {settings.EMBEDDING_MODEL}")
+        logger.info(f"   Embedding: 本地 sentence-transformers (BAAI/bge-small-zh-v1.5)")
 
     # ── 4. ChromaDB + Markdown 目录检查 ──
     chroma_dir = Path(settings.CHROMA_PERSIST_DIR)

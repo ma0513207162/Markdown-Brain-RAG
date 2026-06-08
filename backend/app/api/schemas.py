@@ -28,6 +28,7 @@ class NoteInfo(BaseModel):
     title: str = Field(default="", description="笔记标题")
     size_bytes: int = Field(0, description="文件大小 (字节)")
     last_modified: str = Field("", description="最后修改时间 (ISO-8601)")
+    indexed: bool = Field(False, description="是否已被向量化存入 ChromaDB")
 
 
 # ── 索引接口 ──

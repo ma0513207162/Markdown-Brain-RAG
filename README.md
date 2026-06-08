@@ -1,6 +1,6 @@
 # Markdown-Brain-RAG 🧠
 
-> 基于 **Vue 3 + FastAPI + ChromaDB + DeepSeek API** 的本地 AI 第二大脑。
+> 基于 **Vue 3 + FastAPI + ChromaDB + sentence-transformers + DeepSeek Chat** 的本地 AI 第二大脑。
 > 对本地 Markdown 笔记进行智能语义搜索与 RAG 流式问答。
 
 ---
@@ -16,7 +16,7 @@
 |---|---|
 | 📄 智能扫描 | 递归扫描 `data/markdown/`，支持 `.md` / `.mdx`，解析 YAML frontmatter |
 | 🧩 文本分块 | tiktoken 感知的定长分块，支持重叠窗口 |
-| 🔢 向量化 | 调用 DeepSeek Embedding API 生成文本向量 |
+| 🔢 向量化 | 本地 sentence-transformers (BAAI/bge-small-zh-v1.5) 生成文本向量，无需 API Key |
 | 🗃️ 向量存储 | ChromaDB 持久化存储，支持增量更新 |
 | 🔍 语义搜索 | 基于向量相似度的 Top-K 检索 |
 | 💬 RAG 流式问答 | 检索上下文 + DeepSeek Chat 流式 SSE 输出 |
@@ -61,7 +61,7 @@ cd frontend && npm install
 
 ```bash
 cp .env.example .env
-# 编辑 .env，填入 DEEPSEEK_API_KEY
+# 编辑 .env，填入 DEEPSEEK_API_KEY（仅 Chat 功能需要，索引和搜索使用本地模型）
 ```
 
 ### 3. 放入笔记

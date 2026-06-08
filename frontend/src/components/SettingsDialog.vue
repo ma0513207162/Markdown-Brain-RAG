@@ -14,7 +14,6 @@ const form = ref<Record<string, string>>({
   DEEPSEEK_API_KEY: "",
   DEEPSEEK_BASE_URL: "https://api.deepseek.com",
   CHAT_MODEL: "deepseek-chat",
-  EMBEDDING_MODEL: "deepseek-embedding",
   CHUNK_SIZE: "500",
   CHUNK_OVERLAP: "50",
   TOP_K: "5",
@@ -32,7 +31,6 @@ onMounted(async () => {
     // 只覆盖 API Key 之外的字段 (Key 已被脱敏)
     form.value.DEEPSEEK_BASE_URL = remote.DEEPSEEK_BASE_URL || form.value.DEEPSEEK_BASE_URL;
     form.value.CHAT_MODEL = remote.CHAT_MODEL || form.value.CHAT_MODEL;
-    form.value.EMBEDDING_MODEL = remote.EMBEDDING_MODEL || form.value.EMBEDDING_MODEL;
     form.value.CHUNK_SIZE = remote.CHUNK_SIZE || form.value.CHUNK_SIZE;
     form.value.CHUNK_OVERLAP = remote.CHUNK_OVERLAP || form.value.CHUNK_OVERLAP;
     form.value.TOP_K = remote.TOP_K || form.value.TOP_K;
@@ -163,35 +161,22 @@ function handleClose() {
         </div>
 
         <!-- 模型 -->
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-medium text-brandGray-500 mb-1.5">
-              Chat 模型
-            </label>
-            <input
-              v-model="form.CHAT_MODEL"
-              type="text"
-              placeholder="deepseek-chat"
-              class="w-full px-3.5 py-2 text-sm bg-brandGray-50/80 border border-brandAccent/15
-                     rounded-xl placeholder-brandGray-300
-                     focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
-                     transition-all"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-brandGray-500 mb-1.5">
-              Embedding 模型
-            </label>
-            <input
-              v-model="form.EMBEDDING_MODEL"
-              type="text"
-              placeholder="deepseek-embedding"
-              class="w-full px-3.5 py-2 text-sm bg-brandGray-50/80 border border-brandAccent/15
-                     rounded-xl placeholder-brandGray-300
-                     focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
-                     transition-all"
-            />
-          </div>
+        <div>
+          <label class="block text-xs font-medium text-brandGray-500 mb-1.5">
+            Chat 模型
+          </label>
+          <input
+            v-model="form.CHAT_MODEL"
+            type="text"
+            placeholder="deepseek-chat"
+            class="w-full px-3.5 py-2 text-sm bg-brandGray-50/80 border border-brandAccent/15
+                   rounded-xl placeholder-brandGray-300
+                   focus:outline-none focus:ring-2 focus:ring-brandAccent/30 focus:bg-white
+                   transition-all"
+          />
+          <p class="text-[10px] text-brandGray-400 mt-1">
+            Embedding 使用本地模型 BAAI/bge-small-zh-v1.5（无需配置）
+          </p>
         </div>
 
         <!-- 分块参数 -->

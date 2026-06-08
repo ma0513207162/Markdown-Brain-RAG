@@ -96,6 +96,23 @@ def search(
     return results
 
 
+def get_indexed_sources() -> set[str]:
+    """获取所有已索引的 source 文件名集合
+
+    通过 ChromaDB 的 `get` 方法获取所有 metadatas，
+    从中提取 `source` 字段并去重。
+    """
+    collection = get_collection()
+    try:
+        all_data = collection.get(include=["metadatas"])
+        metadatas = all_data.get("metadatas", [])
+        if not metadatas:
+            return set()
+        return {m["source"] for m in metadatas if m and "source" in m}
+    except Exception:
+        return set()
+
+
 def count_documents() -> int:
     """返回当前 Collection 中的文档总数"""
     collection = get_collection()
