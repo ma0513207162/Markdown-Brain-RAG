@@ -71,6 +71,9 @@ def _get_chunk_settings_from_db() -> dict:
         "top_p": float(get_setting("TOP_P") or settings.TOP_P),
         "max_history": int(get_setting("MAX_HISTORY") or settings.MAX_HISTORY),
         "system_prompt": get_setting("SYSTEM_PROMPT") or settings.SYSTEM_PROMPT,
+        "chat_model": get_setting("CHAT_MODEL") or settings.CHAT_MODEL,
+        "deepseek_api_key": get_setting("DEEPSEEK_API_KEY") or settings.DEEPSEEK_API_KEY,
+        "deepseek_base_url": get_setting("DEEPSEEK_BASE_URL") or settings.DEEPSEEK_BASE_URL,
     }
 
 
@@ -926,7 +929,6 @@ async def search(
 # ============================================================
 #  POST /chat/stream — RAG 流式对话 (SSE)
 # ============================================================
-
 @router.post(
     "/chat/stream",
     responses={
@@ -957,13 +959,6 @@ async def chat_stream(request: ChatStreamRequest):
 
     前端可用 EventSource 或 fetch + ReadableStream 消费。
     """
-    # ── 前置校验 ──
-    if not settings.DEEPSEEK_API_KEY:
-        raise HTTPException(
-            status_code=400,
-            detail="DEEPSEEK_API_KEY 未配置, 请检查 .env 文件",
-        )
-
     # ── 1. 检索上下文 ──
     retrieval_error: str | None = None
     try:
@@ -1004,6 +999,9 @@ async def chat_stream(request: ChatStreamRequest):
                 query=request.query,
                 context_text=context_text,
                 history=request.history,
+                api_key=db_settings["deepseek_api_key"] or None,
+                base_url=db_settings["deepseek_base_url"] or None,
+                model=db_settings["chat_model"] or None,
                 temperature=db_settings["temperature"],
                 max_tokens=db_settings["max_tokens"],
                 top_p=db_settings["top_p"],

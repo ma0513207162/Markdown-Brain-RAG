@@ -8,7 +8,6 @@ DeepSeek Chat API — 异步 RAG 流式对话封装
 from openai import AsyncOpenAI
 from backend.config import settings
 
-
 def _make_async_client(api_key: str | None = None, base_url: str | None = None) -> AsyncOpenAI:
     """创建 AsyncOpenAI 客户端（每次调用新实例，避免全局单例跨请求污染）"""
     return AsyncOpenAI(
@@ -40,6 +39,7 @@ async def stream_chat_with_rag(
     history: list[dict] | None = None,
     api_key: str | None = None,
     base_url: str | None = None,
+    model: str | None = None,
     temperature: float | None = None,
     max_tokens: int | None = None,
     top_p: float | None = None,
@@ -71,6 +71,7 @@ async def stream_chat_with_rag(
         ValueError:              API Key 未配置
     """
     effective_key = api_key or settings.DEEPSEEK_API_KEY
+    effective_model = model or settings.CHAT_MODEL
     if not effective_key:
         raise ValueError("DEEPSEEK_API_KEY 未配置, 请检查 .env 文件或在设置页面配置")
 
@@ -92,7 +93,7 @@ async def stream_chat_with_rag(
     # ── 3. 流式调用 DeepSeek Chat ──
     client = _make_async_client(api_key=api_key, base_url=base_url)
     stream = await client.chat.completions.create(
-        model=settings.CHAT_MODEL,
+        model=effective_model,
         messages=messages,
         stream=True,
         temperature=temperature or settings.TEMPERATURE,
