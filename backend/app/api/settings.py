@@ -26,6 +26,21 @@ def _sync_runtime_settings(payload: dict[str, str]):
         if payload_key in payload:
             setattr(app_settings, attr_name, payload[payload_key])
 
+    # 数值型字段
+    numeric_fields = {
+        "TEMPERATURE": float,
+        "MAX_TOKENS": int,
+        "TOP_P": float,
+        "MAX_HISTORY": int,
+        "SCORE_THRESHOLD": float,
+    }
+    for key, cast_type in numeric_fields.items():
+        if key in payload:
+            try:
+                setattr(app_settings, key, cast_type(payload[key]))
+            except (ValueError, TypeError):
+                pass
+
 
 def _mask_api_key(key: str) -> str:
     """将 API Key 脱敏: sk-62a49...8f5f"""
@@ -60,6 +75,12 @@ async def list_settings():
         "CHUNK_SIZE": str(app_settings.CHUNK_SIZE),
         "CHUNK_OVERLAP": str(app_settings.CHUNK_OVERLAP),
         "TOP_K": str(app_settings.TOP_K),
+        "SCORE_THRESHOLD": str(app_settings.SCORE_THRESHOLD),
+        "TEMPERATURE": str(app_settings.TEMPERATURE),
+        "MAX_TOKENS": str(app_settings.MAX_TOKENS),
+        "TOP_P": str(app_settings.TOP_P),
+        "MAX_HISTORY": str(app_settings.MAX_HISTORY),
+        "SYSTEM_PROMPT": app_settings.SYSTEM_PROMPT,
     }
     for k, v in defaults.items():
         if k not in result:

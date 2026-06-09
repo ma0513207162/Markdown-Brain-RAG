@@ -11,6 +11,7 @@ from backend.app.db import chroma_client
 def retrieve_context(
     query: str,
     top_k: int = settings.TOP_K,
+    score_threshold: float = settings.SCORE_THRESHOLD,
 ) -> tuple[list[dict], str]:
     """语义检索主函数
 
@@ -22,8 +23,9 @@ def retrieve_context(
       3. 解析 ChromaDB 返回格式, 组装结构化列表 + 纯文本上下文
 
     Args:
-        query:  用户的自然语言查询
-        top_k:  返回的 top-K 结果数
+        query:           用户的自然语言查询
+        top_k:           返回的 top-K 结果数
+        score_threshold: 相似度阈值, 低于此值的结果将被过滤 (0.0 ~ 1.0)
 
     Returns:
         (results, context_text)
@@ -65,6 +67,10 @@ def retrieve_context(
     for idx, doc_id in enumerate(ids_list):
         distance = distances_list[idx] if idx < len(distances_list) else 0.0
         score = 1.0 - distance / 2.0
+
+        # ── 相似度阈值过滤 ──
+        if score_threshold > 0 and score < score_threshold:
+            continue
 
         meta = metadatas_list[idx] if idx < len(metadatas_list) else {}
         doc_text = documents_list[idx] if idx < len(documents_list) else ""
