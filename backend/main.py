@@ -41,19 +41,31 @@ async def lifespan(app: FastAPI):
     init_db()
     logger.info(f"🗄️  SQLite 已就绪: data/app.db")
 
-    # ── 2. 从 DB 加载 Chat API Key (优先于 .env) ──
+    # ── 2. 从 DB 加载全部运行时配置 (优先于 .env) ──
     # Embedding 使用本地 sentence-transformers，不需要 API Key
-    db_key = get_setting("DEEPSEEK_API_KEY")
-    db_url = get_setting("DEEPSEEK_BASE_URL")
-    db_chat_model = get_setting("CHAT_MODEL")
-
-    if db_key:
-        settings.DEEPSEEK_API_KEY = db_key
-        logger.info(f"🔑 DEEPSEEK_API_KEY 已从 DB 加载 (覆盖 .env)")
-    if db_url:
-        settings.DEEPSEEK_BASE_URL = db_url
-    if db_chat_model:
-        settings.CHAT_MODEL = db_chat_model
+    _db_overrides = {
+        "DEEPSEEK_API_KEY": str,
+        "DEEPSEEK_BASE_URL": str,
+        "CHAT_MODEL": str,
+        "CHUNK_SIZE": int,
+        "CHUNK_OVERLAP": int,
+        "TOP_K": int,
+        "SCORE_THRESHOLD": float,
+        "TEMPERATURE": float,
+        "MAX_TOKENS": int,
+        "TOP_P": float,
+        "MAX_HISTORY": int,
+        "SYSTEM_PROMPT": str,
+    }
+    for key, cast in _db_overrides.items():
+        val = get_setting(key)
+        if val is not None:
+            try:
+                setattr(settings, key, cast(val))
+            except (ValueError, TypeError):
+                logger.warning(f"设置 {key} 的值 '{val}' 无法转换为 {cast.__name__}，跳过")
+            else:
+                logger.info(f"⚙️  {key} 已从 DB 加载")
 
     # ── 3. 启动检查: Chat API Key ──
     # 注: 索引和搜索使用本地 sentence-transformers 模型，无需 API Key

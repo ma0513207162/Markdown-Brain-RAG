@@ -35,6 +35,14 @@ class Settings:
 
     # ── 检索 ──
     TOP_K: int = int(os.getenv("TOP_K", "5"))
+    SCORE_THRESHOLD: float = float(os.getenv("SCORE_THRESHOLD", "0.0"))
+
+    # ── LLM 生成参数 ──
+    TEMPERATURE: float = float(os.getenv("TEMPERATURE", "0.7"))
+    MAX_TOKENS: int = int(os.getenv("MAX_TOKENS", "4096"))
+    TOP_P: float = float(os.getenv("TOP_P", "1.0"))
+    MAX_HISTORY: int = int(os.getenv("MAX_HISTORY", "20"))
+    SYSTEM_PROMPT: str = os.getenv("SYSTEM_PROMPT", "")
 
 
 settings = Settings()

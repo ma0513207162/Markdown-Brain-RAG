@@ -26,6 +26,28 @@ def _sync_runtime_settings(payload: dict[str, str]):
         if payload_key in payload:
             setattr(app_settings, attr_name, payload[payload_key])
 
+    # 数值型字段
+    numeric_fields = {
+        "CHUNK_SIZE": int,
+        "CHUNK_OVERLAP": int,
+        "TOP_K": int,
+        "SCORE_THRESHOLD": float,
+        "TEMPERATURE": float,
+        "MAX_TOKENS": int,
+        "TOP_P": float,
+        "MAX_HISTORY": int,
+    }
+    for key, cast_type in numeric_fields.items():
+        if key in payload:
+            try:
+                setattr(app_settings, key, cast_type(payload[key]))
+            except (ValueError, TypeError):
+                pass
+
+    # 字符串字段
+    if "SYSTEM_PROMPT" in payload:
+        app_settings.SYSTEM_PROMPT = payload["SYSTEM_PROMPT"]
+
 
 def _mask_api_key(key: str) -> str:
     """将 API Key 脱敏: sk-62a49...8f5f"""
@@ -52,16 +74,22 @@ async def list_settings():
         else:
             result[key] = value
 
-    # 补充默认值 (数据库中没有但配置文件中有)
-    defaults = {
+    # 补充配置文件中存在但 DB 中未设置的默认值（仅当 DB 无值时）
+    env_defaults = {
         "DEEPSEEK_API_KEY": app_settings.DEEPSEEK_API_KEY,
         "DEEPSEEK_BASE_URL": app_settings.DEEPSEEK_BASE_URL,
         "CHAT_MODEL": app_settings.CHAT_MODEL,
         "CHUNK_SIZE": str(app_settings.CHUNK_SIZE),
         "CHUNK_OVERLAP": str(app_settings.CHUNK_OVERLAP),
         "TOP_K": str(app_settings.TOP_K),
+        "SCORE_THRESHOLD": str(app_settings.SCORE_THRESHOLD),
+        "TEMPERATURE": str(app_settings.TEMPERATURE),
+        "MAX_TOKENS": str(app_settings.MAX_TOKENS),
+        "TOP_P": str(app_settings.TOP_P),
+        "MAX_HISTORY": str(app_settings.MAX_HISTORY),
+        "SYSTEM_PROMPT": app_settings.SYSTEM_PROMPT,
     }
-    for k, v in defaults.items():
+    for k, v in env_defaults.items():
         if k not in result:
             if "api_key" in k.lower():
                 result[k] = _mask_api_key(v) if v else ""

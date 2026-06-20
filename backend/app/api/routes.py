@@ -60,15 +60,20 @@ def _reload_api_key_from_db():
 
 
 def _get_chunk_settings_from_db() -> dict:
-    """从 DB settings 表读取 CHUNK_SIZE / CHUNK_OVERLAP / TOP_K, 回退到 config.py 默认值"""
-    chunk_size_str = get_setting("CHUNK_SIZE")
-    overlap_str = get_setting("CHUNK_OVERLAP")
-    top_k_str = get_setting("TOP_K")
-
+    """从 DB settings 表读取检索与 LLM 参数, 回退到 config.py 默认值"""
     return {
-        "chunk_size": int(chunk_size_str) if chunk_size_str else settings.CHUNK_SIZE,
-        "chunk_overlap": int(overlap_str) if overlap_str else settings.CHUNK_OVERLAP,
-        "top_k": int(top_k_str) if top_k_str else settings.TOP_K,
+        "chunk_size": int(get_setting("CHUNK_SIZE") or settings.CHUNK_SIZE),
+        "chunk_overlap": int(get_setting("CHUNK_OVERLAP") or settings.CHUNK_OVERLAP),
+        "top_k": int(get_setting("TOP_K") or settings.TOP_K),
+        "score_threshold": float(get_setting("SCORE_THRESHOLD") or settings.SCORE_THRESHOLD),
+        "temperature": float(get_setting("TEMPERATURE") or settings.TEMPERATURE),
+        "max_tokens": int(get_setting("MAX_TOKENS") or settings.MAX_TOKENS),
+        "top_p": float(get_setting("TOP_P") or settings.TOP_P),
+        "max_history": int(get_setting("MAX_HISTORY") or settings.MAX_HISTORY),
+        "system_prompt": get_setting("SYSTEM_PROMPT") or settings.SYSTEM_PROMPT,
+        "chat_model": get_setting("CHAT_MODEL") or settings.CHAT_MODEL,
+        "deepseek_api_key": get_setting("DEEPSEEK_API_KEY") or settings.DEEPSEEK_API_KEY,
+        "deepseek_base_url": get_setting("DEEPSEEK_BASE_URL") or settings.DEEPSEEK_BASE_URL,
     }
 
 
@@ -924,7 +929,6 @@ async def search(
 # ============================================================
 #  POST /chat/stream — RAG 流式对话 (SSE)
 # ============================================================
-
 @router.post(
     "/chat/stream",
     responses={
@@ -955,18 +959,15 @@ async def chat_stream(request: ChatStreamRequest):
 
     前端可用 EventSource 或 fetch + ReadableStream 消费。
     """
-    # ── 前置校验 ──
-    if not settings.DEEPSEEK_API_KEY:
-        raise HTTPException(
-            status_code=400,
-            detail="DEEPSEEK_API_KEY 未配置, 请检查 .env 文件",
-        )
-
     # ── 1. 检索上下文 ──
     retrieval_error: str | None = None
     try:
         db_settings = _get_chunk_settings_from_db()
-        results, context_text = retrieve_context(query=request.query, top_k=db_settings["top_k"])
+        results, context_text = retrieve_context(
+            query=request.query,
+            top_k=db_settings["top_k"],
+            score_threshold=db_settings["score_threshold"],
+        )
     except Exception as e:
         retrieval_error = f"笔记检索异常: {str(e)}"
         logger.error(retrieval_error)
@@ -998,6 +999,14 @@ async def chat_stream(request: ChatStreamRequest):
                 query=request.query,
                 context_text=context_text,
                 history=request.history,
+                api_key=db_settings["deepseek_api_key"] or None,
+                base_url=db_settings["deepseek_base_url"] or None,
+                model=db_settings["chat_model"] or None,
+                temperature=db_settings["temperature"],
+                max_tokens=db_settings["max_tokens"],
+                top_p=db_settings["top_p"],
+                max_history=db_settings["max_history"],
+                system_prompt=db_settings["system_prompt"] or None,
             ):
                 yield f"data: {token}\n\n"
 
