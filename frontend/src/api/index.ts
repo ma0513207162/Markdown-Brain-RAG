@@ -123,12 +123,28 @@ export async function chatStreamFetch(
 }
 
 // ═══════════════════════════════════════════════════════════
-//  设置管理
+//  设置管理 — 扩展字段
 // ═══════════════════════════════════════════════════════════
 
 export interface AppSettings {
   [key: string]: string;
 }
+
+/** 设置项默认值 (用于表单初始化) */
+export const SETTINGS_DEFAULTS: Record<string, string> = {
+  DEEPSEEK_API_KEY: "",
+  DEEPSEEK_BASE_URL: "https://api.deepseek.com",
+  CHAT_MODEL: "deepseek-chat",
+  CHUNK_SIZE: "500",
+  CHUNK_OVERLAP: "50",
+  TOP_K: "5",
+  SCORE_THRESHOLD: "0.0",
+  TEMPERATURE: "0.7",
+  MAX_TOKENS: "4096",
+  TOP_P: "1.0",
+  MAX_HISTORY: "20",
+  SYSTEM_PROMPT: "",
+};
 
 /** 获取所有设置 (API Key 自动脱敏) */
 export async function fetchSettings(): Promise<AppSettings> {

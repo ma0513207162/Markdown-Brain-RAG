@@ -27,7 +27,7 @@ function formatTime(iso: string): string {
   }
 }
 
-function handleClick(e: MouseEvent) {
+function handleClick(_e: MouseEvent) {
   emit("click", props.note);
 }
 
