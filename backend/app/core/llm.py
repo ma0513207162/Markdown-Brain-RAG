@@ -6,7 +6,7 @@ DeepSeek Chat API — 异步 RAG 流式对话封装
 """
 
 from openai import AsyncOpenAI
-from backend.config import settings
+from config import settings
 
 def _make_async_client(api_key: str | None = None, base_url: str | None = None) -> AsyncOpenAI:
     """创建 AsyncOpenAI 客户端（每次调用新实例，避免全局单例跨请求污染）"""

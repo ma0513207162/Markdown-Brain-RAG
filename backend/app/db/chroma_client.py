@@ -7,7 +7,7 @@ ChromaDB 客户端封装 — 持久化单例
 
 import chromadb
 from pathlib import Path
-from backend.config import settings
+from config import settings
 
 # ── 模块级单例 (避免每次调用都重建连接) ──
 _client: chromadb.ClientAPI | None = None

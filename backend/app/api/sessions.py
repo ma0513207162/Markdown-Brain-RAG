@@ -7,7 +7,7 @@
 import logging
 from fastapi import APIRouter, HTTPException
 
-from backend.app.db.database import (
+from app.db.database import (
     create_session as db_create_session,
     list_sessions as db_list_sessions,
     get_session as db_get_session,

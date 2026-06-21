@@ -10,7 +10,7 @@ import tiktoken
 from pathlib import Path
 from typing import NamedTuple
 
-from backend.config import settings
+from config import settings
 
 
 # ── 公共数据结构 (对齐 vectorizer / chroma_client 的参数) ──

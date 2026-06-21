@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from backend.config import ROOT_DIR
+from config import ROOT_DIR
 
 # ── 路径 ──
 DB_DIR = ROOT_DIR / "data"

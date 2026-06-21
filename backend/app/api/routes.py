@@ -9,8 +9,8 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
-from backend.config import settings
-from backend.app.api.schemas import (
+from config import settings
+from app.api.schemas import (
     NoteInfo,
     NoteDetail,
     NoteContentResponse,
@@ -27,12 +27,12 @@ from backend.app.api.schemas import (
     NotesStats,
     ExportRequest,
 )
-from backend.app.core.scanner import scan_markdown_files, load_and_chunk, load_and_chunk_single
-from backend.app.core.vectorizer import embed_batch
-from backend.app.core.retriever import retrieve_context
-from backend.app.core.llm import stream_chat_with_rag
-from backend.app.db import chroma_client
-from backend.app.db.database import get_setting
+from app.core.scanner import scan_markdown_files, load_and_chunk, load_and_chunk_single
+from app.core.vectorizer import embed_batch
+from app.core.retriever import retrieve_context
+from app.core.llm import stream_chat_with_rag
+from app.db import chroma_client
+from app.db.database import get_setting
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

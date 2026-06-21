@@ -3,9 +3,9 @@ RAG 检索核心
 - 接收查询字符串 → 向量化 → ChromaDB 相似度搜索 → 返回结构化结果 + 上下文文本
 """
 
-from backend.config import settings
-from backend.app.core.vectorizer import embed_batch
-from backend.app.db import chroma_client
+from config import settings
+from app.core.vectorizer import embed_batch
+from app.db import chroma_client
 
 
 def retrieve_context(

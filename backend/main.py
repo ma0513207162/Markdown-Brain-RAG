@@ -2,7 +2,7 @@
 Markdown-Brain-RAG — FastAPI 服务入口
 
 启动方式:
-    uvicorn backend.main:app --reload          # 本地开发
+    uvicorn main:app --reload          # 本地开发
     python run.py                               # 跨平台一键启动
     docker compose up -d                        # 容器化部署
 """
@@ -14,10 +14,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.api.routes import router
-from backend.app.api.settings import router as settings_router
-from backend.app.api.sessions import router as sessions_router
-from backend.app.db.database import init_db, get_setting
+from app.api.routes import router
+from app.api.settings import router as settings_router
+from app.api.sessions import router as sessions_router
+from app.db.database import init_db, get_setting
 
 # 确保日志能输出到终端 (uvicorn 环境)
 logging.basicConfig(
@@ -26,7 +26,7 @@ logging.basicConfig(
     stream=sys.stdout,
     force=True,
 )
-logger = logging.getLogger("backend.main")
+logger = logging.getLogger("main")
 
 
 # ── 启动 / 关闭生命周期 ──
@@ -34,7 +34,7 @@ logger = logging.getLogger("backend.main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用启动时的初始化检查"""
-    from backend.config import settings
+    from config import settings
     from pathlib import Path
 
     # ── 1. 初始化 SQLite ──
@@ -152,4 +152,4 @@ if __name__ == "__main__":
         format="%(asctime)s [%(levelname)s] %(message)s",
         stream=sys.stdout,
     )
-    uvicorn.run("backend.main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

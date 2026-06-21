@@ -5,11 +5,11 @@
 import logging
 from fastapi import APIRouter, HTTPException
 
-from backend.app.db.database import (
+from app.db.database import (
     get_all_settings,
     set_settings_batch,
 )
-from backend.config import settings as app_settings
+from config import settings as app_settings
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
